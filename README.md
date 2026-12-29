@@ -86,6 +86,7 @@ Every lesson is a single, self-contained HTML file with three tabs — 👁 **LO
 - [PromptFromZero · Day 81 — Metacognitive Prompting](https://dev48.in/prompt/day81-metacognitive-prompting.html) — `day81-metacognitive-prompting.html`
 - [PromptFromZero · Day 82 — Multi-persona prompting](https://dev48.in/prompt/day82-multi-persona.html) — `day82-multi-persona.html`
 - [PromptFromZero · Day 83 — Prompt Ensembling](https://dev48.in/prompt/day83-prompt-ensembling.html) — `day83-prompt-ensembling.html`
+- [PromptFromZero · Day 84 — Active Prompting](https://dev48.in/prompt/day84-active-prompting.html) — `day84-active-prompting.html`
 
 ---
 Part of **Zero to Hero** — build something real from scratch, every day: https://dev48v.infy.uk
