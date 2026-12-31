@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PromptFromZero &middot; Day 85 &mdash; Adaptive Consistency: stop sampling once the vote is settled</title>
+<style>
+  :root { --ink:#0f172a; --sub:#475569; --line:#e2e8f0; --bg:#f8fafc; --accent:#b45309; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"Inter",system-ui,sans-serif; margin:0; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1152px; margin:0 auto; padding:16px; }
+  @media (min-width:768px){ .wrap { padding:24px; } }
+  header { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; }
+  .kicker { font-size:12px; font-weight:800; letter-spacing:.16em; color:var(--accent); margin:0 0 8px; }
+  h1 { font-size:19px; line-height:1.5; font-weight:900; margin:0 0 12px; }
+  @media (min-width:768px){ h1 { font-size:22px; } }
+  h2 { font-size:24px; font-weight:900; margin:0 0 8px; }
+  h3 { font-size:19px; font-weight:800; margin:20px 0 6px; }
+  p { line-height:1.6; margin:0 0 12px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+  .tabs button { font:inherit; font-size:14px; font-weight:600; padding:8px 20px; border:0; border-radius:8px; background:#f1f5f9; cursor:pointer; }
+  .tabs button.tab-active { background:#0f172a; color:#fff; }
+  .hidden { display:none; }
+  .card { background:#fff; border-radius:16px; box-shadow:0 1px 3px rgba(15,23,42,.12); padding:20px; min-width:0; }
+  .stack > * + * { margin-top:20px; }
+  .grid2 { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:900px){ .grid2 { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .lbl { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; margin:0 0 8px; }
+  .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; margin:0; }
+  .note { font-size:12.5px; color:#475569; margin:8px 0 0; line-height:1.55; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:11.5px; overflow-x:auto; line-height:1.35; margin:0; white-space:pre; }
+  code { background:#f1f5f9; padding:1px 4px; border-radius:4px; font-size:.92em; }
+  .tblwrap { overflow-x:auto; }
+  table.num { border-collapse:collapse; width:100%; min-width:560px; }
+  table.num td, table.num th { padding:4px 9px; font-variant-numeric:tabular-nums; }
+  table.num th { font-size:11px; letter-spacing:.05em; color:#64748b; text-align:right; font-weight:700; }
+  table.num th:first-child, table.num td:first-child { text-align:left; }
+  table.num td { text-align:right; font-size:12.5px; border-top:1px solid var(--line); }
+  table.num td.txt { text-align:left; }
+  tr.here td { background:#f0fdfa; font-weight:700; }
+  tr.dim td { color:#94a3b8; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; }
+  .pill.good { background:#dcfce7; color:#166534; }
+  .pill.bad { background:#fee2e2; color:#991b1b; }
+  .ok { color:#166534; font-weight:800; }
+  .warn { color:#991b1b; font-weight:800; }
+  #selftest div { display:grid; grid-template-columns:52px 1fr; gap:8px; font-size:12.5px; padding:3px 0; border-top:1px solid var(--line); align-items:start; }
+  #selftest div span.m { grid-column:2; font-size:11.5px; color:#64748b; }
+  .ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
+  .ctl input[type=range] { flex:1; min-width:150px; }
+  .ctl input[type=number] { width:98px; font:inherit; padding:5px 7px; border:1px solid var(--line); border-radius:7px; }
+  .ctl select { font:inherit; font-size:13px; padding:5px 7px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+  .ctl span.k { font-size:12px; font-weight:800; letter-spacing:.06em; color:#64748b; min-width:112px; }
+  footer { border-top:1px solid var(--line); margin-top:28px; padding:18px 0 40px; font-size:13px; color:#475569; }
+  footer a { color:var(--accent); }
+  .pill.flat { background:#f1f5f9; color:#475569; }
+  .ci { color:#64748b; font-size:11px; white-space:nowrap; }
+  .simline { font-size:13px; color:#475569; margin:0 0 8px; }
+  .simline b { color:#991b1b; }
+  @media (max-width:767px){ header { position:static; } }
+  .ctl select { max-width:100%; }
+  .ctl label.k { font-size:12px; font-weight:800; letter-spacing:.06em; color:#64748b; }
+  .ctl.two { display:grid; grid-template-columns:minmax(0,1fr); gap:8px 24px; }
+  @media (min-width:700px){ .ctl.two { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .ctl.two label { display:flex; gap:10px; align-items:center; min-width:0; }
+  .ctl.two span.k { min-width:176px; }
+  @media (max-width:420px){ .ctl.two span.k { min-width:128px; } }
+  .ctl.two input[type=range] { min-width:0; }
+  button.mini { font:inherit; font-size:13px; font-weight:600; padding:5px 12px; border:1px solid var(--line); border-radius:7px; background:#fff; cursor:pointer; }
+  .tiles { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px 18px; }
+  .tiles .note { margin-top:2px; }
+  .tiles .lbl { margin-bottom:2px; }
+  .legend { display:flex; gap:4px; align-items:center; flex-wrap:wrap; font-size:12px; color:#475569; margin:0 0 10px; }
+  .legend i { width:16px; height:16px; border-radius:4px; display:inline-block; font-style:normal; }
+  .legend span { margin:0 4px; }
+  .legend .lg2 { margin-left:10px; display:inline-flex; align-items:center; gap:6px; }
+  .legend .key { outline:2px solid var(--accent); font-size:10px; font-weight:800; text-align:center; line-height:16px; color:#0f172a; }
+  .qs { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+  .trow { display:grid; grid-template-columns:104px minmax(0,1fr); gap:10px; align-items:start; padding:4px 0; border-top:1px solid var(--line); }
+  .tname { font-size:11.5px; color:#475569; line-height:1.3; }
+  .tname b { display:block; color:var(--ink); }
+  button.q { width:20px; height:20px; padding:0; border:0; border-radius:4px; font:800 10.5px/20px -apple-system,"Inter",system-ui,sans-serif; cursor:pointer; text-align:center; }
+  button.q.on { outline:2px solid var(--accent); outline-offset:0; }
+  .chart { position:relative; min-width:0; }
+  .chart svg { display:block; touch-action:pan-y; }
+  .chart text { font-size:11.5px; fill:#475569; }
+  .chart text.end { fill:var(--ink); font-weight:600; }
+  .tip { position:absolute; top:8px; width:150px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:12px; box-shadow:0 2px 8px rgba(15,23,42,.14); pointer-events:none; }
+  .tip i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; }
+  a { color:var(--accent); }
+  table.num.fit { min-width:0; }
+  #code1, #code2, #code3, #code4, #code5, #code6, #code7, #code8 { max-height:520px; overflow:auto; }
+  #selftest div { overflow-wrap:anywhere; }
+  .ctl.three { display:grid; grid-template-columns:minmax(0,1fr); gap:8px 24px; }
+  @media (min-width:900px){ .ctl.three { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  .ctl.three label, .ctl.four label { display:flex; gap:10px; align-items:center; min-width:0; }
+  .ctl.three span.k { min-width:122px; }
+  .ctl.three select { flex:1; min-width:0; }
+  .ctl.three input[type=range], .ctl.four input[type=range] { min-width:0; }
+  .ctl.four { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 24px; }
+  .ctl.four.hidden { display:none; }
+  @media (min-width:700px){ .ctl.four { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .ctl.four span.k { min-width:86px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 16px; }
+  .round { display:inline-flex; flex-wrap:wrap; gap:3px; padding:4px; border:1.5px solid #475569; border-radius:9px; min-width:0; }
+  .round.rest { border:1.5px dashed #cbd5e1; }
+  .chip { width:24px; height:24px; border-radius:5px; color:#fff; font:800 12px/24px -apple-system,"Inter",system-ui,sans-serif; text-align:center; text-shadow:0 0 2px rgba(15,23,42,.65); }
+  .chip.off { opacity:.3; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:4px; }
+  .chip.none { background:#f1f5f9; }
+  @media (min-width:900px){ .tiles.four { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .tip { width:170px; }
+  .chart text.halo { paint-order:stroke; stroke:#fff; stroke-width:4px; }
+  ul.diff { margin:0; padding-left:20px; line-height:1.6; }
+  .codebar { margin:0 0 8px; }
+  pre.wraptext { white-space:pre-wrap; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="kicker">PROMPTFROMZERO &middot; DAY 85</p>
+    <p class="simline"><b>Simulation.</b> No language model was run for this page. Every &ldquo;answer&rdquo; is a
+      seeded draw from odds I made up, and the odds are printed in Understand, step 2.</p>
+    <h1>
+      Adaptive consistency &mdash; stop sampling once the vote is settled. On a budget of 40, a free test used
+      <span id="h1a">28.0</span> samples and changed no answers. Adding the paper&rsquo;s test used
+      <span id="h1b">14.1</span> and changed <span id="h1c">0.62%</span> of them.
+    </h1>
+    <div class="tabs">
+      <button id="tabLook" class="tab-active" onclick="showTab('look')">Look</button>
+      <button id="tabUnd" onclick="showTab('und')">Understand</button>
+      <button id="tabBuild" onclick="showTab('build')">Build</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- ========================================================= LOOK -->
+<section id="look" class="stack">
+  <div class="card">
+    <h2>Watch one vote, and stop it early</h2>
+    <p class="note" style="margin:0 0 12px">
+      Each tile is one sampled answer to the same question. Framed tiles went out together in one round. The faded
+      ones were never paid for: they show what the rest of the budget would have said.
+    </p>
+    <div class="ctl three">
+      <label><span class="k">QUESTION</span><select id="selKind"></select></label>
+      <label><span class="k">STOP WHEN</span><select id="selRule">
+        <option value="both">either test passes</option>
+        <option value="free">the vote is settled (free)</option>
+        <option value="paper">the 0.95 test passes</option>
+        <option value="full">never, spend it all</option>
+      </select></label>
+      <label><span class="k">ROUND SIZE</span><select id="selBatch">
+        <option value="fit">as many as cannot be wasted</option>
+        <option value="1">1 at a time</option>
+        <option value="2">2 at a time</option>
+        <option value="4">4 at a time</option>
+        <option value="8">8 at a time</option>
+        <option value="all">all at once</option>
+      </select></label>
+      <label><span class="k" id="lblMax">BUDGET 40</span><input type="range" id="inMax" min="3" max="40" step="1" value="40" /></label>
+      <label><span class="k" id="lblSure">THRESHOLD 0.95</span><input type="range" id="inSure" min="80" max="99" step="1" value="95" /></label>
+      <label><span class="k">SEED</span><input type="number" id="inSeed" value="81" step="1" min="1" /></label>
+    </div>
+    <div id="ownBox" class="ctl four hidden"></div>
+    <div class="ctl">
+      <button type="button" class="mini" id="btnStep">Step through it, round by round</button>
+      <button type="button" class="mini" id="btnRun">Run until it stops</button>
+      <button type="button" class="mini" id="btnNew">New draws</button>
+      <button type="button" class="mini" id="btnFlip">Find a run where stopping early changed the answer</button>
+      <span class="note" id="stepNote" style="margin:0"></span>
+    </div>
+    <p class="note" id="oddsLine" style="margin:0 0 6px"></p>
+    <div id="chips" class="chips"></div>
+
+    <div class="tiles four">
+      <div><p class="lbl">SAMPLES PAID FOR</p><p class="big" id="tUsed">&mdash;</p><p class="note" id="tUsedN"></p></div>
+      <div><p class="lbl">ROUNDS WAITED</p><p class="big" id="tRounds">&mdash;</p><p class="note" id="tRoundsN"></p></div>
+      <div><p class="lbl">ANSWER RETURNED</p><p class="big" id="tAns">&mdash;</p><p class="note" id="tAnsN"></p></div>
+      <div><p class="lbl">THE FULL VOTE</p><p class="big" id="tFull">&mdash;</p><p class="note" id="tFullN"></p></div>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <div>
+        <p class="lbl">THE FREE TEST: IS THE LEAD LARGER THAN WHAT IS LEFT?</p>
+        <div class="chart" id="chLead"></div>
+      </div>
+      <div>
+        <p class="lbl">THE PAPER&rsquo;S TEST: HOW SURE IS THE LEAD?</p>
+        <div class="chart" id="chSure"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">The same question, averaged over every possible run</h3>
+    <p class="note" style="margin:0 0 8px">
+      One run is one roll of the dice. This table is exact: it adds up every way the samples could fall, for the
+      question, budget, threshold and round size chosen above.
+    </p>
+    <div class="tblwrap"><table class="num" id="tLook"></table></div>
+    <p class="note" id="lookNote"></p>
+  </div>
+</section>
+
+<!-- ================================================== UNDERSTAND -->
+<section id="und" class="stack hidden">
+
+  <div class="card">
+    <h2>Step 1 &mdash; Most of a big vote is spent after the winner is clear</h2>
+    <p>
+      Self-consistency asks a model the same question N times and keeps the most common answer. The bill is N
+      samples whether the question was easy or hard. If nine of the first ten answers agree, the other thirty were
+      probably not needed. There are two ways to save them. One stops when the leader <b>cannot</b> be overtaken,
+      and it never changes the result. The other stops when the leader <b>probably</b> will not be overtaken. That
+      is the rule from Adaptive-Consistency (Aggarwal, Madaan, Yang and Mausam, EMNLP 2023). It stops much sooner,
+      and it can change the answer. The table is the paper&rsquo;s own result, measured on real models. Every other
+      number on this page is arithmetic or comes from my simulation.
+    </p>
+    <div class="tblwrap"><table class="num" id="tPaper"></table></div>
+    <p class="note">
+      Source: Table 1 of <a href="https://aclanthology.org/2023.emnlp-main.761/">&ldquo;Let&rsquo;s Sample Step by
+      Step: Adaptive-Consistency for Efficient Reasoning and Coding with LLMs&rdquo;</a>
+      (<a href="https://arxiv.org/abs/2305.11860">arXiv 2305.11860</a>). The threshold was 0.95 throughout.
+    </p>
+    <h3>How this differs from three earlier days</h3>
+    <ul class="diff">
+      <li><a href="day3-self-consistency.html">Day 3, self-consistency</a>: always draws a fixed number of samples; this decides after each round whether to draw more.</li>
+      <li><a href="day83-prompt-ensembling.html">Day 83, prompt ensembling</a>: votes across several different prompts; this keeps one prompt and changes only how many times it is asked.</li>
+      <li><a href="day84-active-prompting.html">Day 84, active prompting</a>: uses disagreement to choose which questions a person should annotate; this uses agreement to stop paying for one question.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 &mdash; What stands in for the model</h2>
+    <p>
+      I cannot call a model from this page, so a question here is four numbers: the odds of each answer. A sample is
+      one draw from those odds, and samples are independent of each other. I invented three shapes. In a
+      <b>clear</b> question one answer takes 90% of the samples, in a <b>split</b> one 60%, and in a <b>close</b> one
+      42% against 36%. Each shape appears twice: once with the favourite answer right, and once with the second
+      answer right. The stopping rules see exactly the same thing in both cases, because nobody tells them the
+      answer key. The last column is an invented mix of 100 questions, which I fixed before looking at any averages.
+    </p>
+    <div class="tblwrap"><table class="num" id="tOdds"></table></div>
+    <p class="note" id="oddsNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 3 &mdash; The free test: is the lead larger than what is left?</h2>
+    <p>
+      One more sample can change the gap between first and second place by at most one vote. So if the leader is
+      ahead by more than the number of samples still to come, no run of luck can overturn it. Stop there and you get
+      the answer the full vote would have given, every time. I will call this curtailment. It needs no threshold,
+      no statistics and no assumption about the model. The test also has to allow for an answer nobody has given
+      yet, and it does: a new answer starts at zero votes, which is behind the runner-up.
+    </p>
+    <div class="tblwrap"><table class="num fit" id="tFree"></table></div>
+    <p class="note" id="freeNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 4 &mdash; The paper&rsquo;s test: how sure is the lead?</h2>
+    <p>
+      The paper compares only the two front runners. Call their votes v1 and v2. Before seeing any votes, it treats
+      every possible split between them as equally likely. After the votes, belief about the leader&rsquo;s true share
+      follows a Beta(v1 + 1, v2 + 1) curve. The test asks how much of that curve lies above one half, and stops
+      when that reaches 0.95. For whole votes this has a simple form: toss a fair coin v1 + v2 + 1 times, and
+      take the chance of at most v1 heads. Notice what is missing. The number of samples left does not appear
+      anywhere, so this test does not know that a vote has a budget.
+    </p>
+    <div class="grid2">
+      <div class="tblwrap"><table class="num fit" id="tConf"></table></div>
+      <div class="tblwrap"><table class="num fit" id="tNeed"></table></div>
+    </div>
+    <p class="note">
+      This is equation (2) of the paper, which it calls the Beta stopping criterion. The printed formula leaves out
+      the normalising constant; I include it, as the authors&rsquo;
+      <a href="https://github.com/Pranjal2041/AdaptiveConsistency">published code</a> does. The paper also describes
+      a version that compares the leader with every other answer, and reports similar results from it at a much
+      higher computing cost.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Step 5 &mdash; On a small budget the free test is the one that fires</h2>
+    <p>
+      The statistical test sounds like the stronger one, but it does not win everywhere. It needs at least four votes before it can say
+      0.95, and with a budget of five the vote is already settled at three to nil. For every budget up to seven, the
+      paper&rsquo;s test <b>never</b> stops before the free one. From eight upwards they start to trade places, and
+      by forty the paper&rsquo;s test stops far sooner. So the right rule depends on your budget. If you sample five or
+      seven times, use the free test and skip the statistics. If your budget is large, use both.
+    </p>
+    <div class="tblwrap"><table class="num" id="tBudget"></table></div>
+    <p class="note" id="budgetNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 6 &mdash; What stopping early costs, by kind of question</h2>
+    <p>
+      Here both tests run together on a budget of forty. A clear question stops after about five samples and almost
+      never changes. A close one still uses most of the budget, and that is where the answers change. Look at the
+      two flip columns together. Some questions go from right to wrong while others go from wrong to right, and the two
+      mostly cancel, so the accuracy hardly moves. A small accuracy drop is therefore not the same as few changed
+      answers. If you need to repeat a result, or somebody compares two runs, the changed column is the one to watch.
+    </p>
+    <div class="tblwrap"><table class="num" id="tCost"></table></div>
+    <p class="note" id="costNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 7 &mdash; When the favourite answer is wrong, more votes make it worse</h2>
+    <p>
+      A vote finds the model&rsquo;s most common answer. It does not find the truth. When the most common answer is wrong,
+      a big vote makes that wrong answer more certain to win, so in all three rows below one sample is better than forty. Stopping early
+      gives back a little accuracy on those questions, for the same reason it loses a little on the others.
+      Speed is no comfort either. A clear question with a wrong favourite stops exactly as fast as one with a right
+      favourite, and with the same confidence. An early stop tells you the model agrees with itself, and nothing
+      more.
+    </p>
+    <div class="tblwrap"><table class="num" id="tWrong"></table></div>
+    <p class="note" id="wrongNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 8 &mdash; What 0.95 promises, and what it does not</h2>
+    <p>
+      It is easy to read the threshold as &ldquo;wrong at most 5% of the time&rdquo;. That holds on average, over
+      yes/no questions whose true splits are spread evenly from 0 to 1, which is the starting belief built into the
+      test. The second table checks it. It does not hold for each question. The first table takes yes/no
+      questions one at a time. When the split is close to even, a stop at 0.95 confidence often backs the less common
+      answer: lopsided runs happen by luck, and testing after every sample gives luck many chances. If your
+      questions are mostly close calls, expect worse than the threshold suggests.
+    </p>
+    <div class="tblwrap"><table class="num" id="tYesNo"></table></div>
+    <p class="note" id="yesnoNote"></p>
+    <div class="tblwrap" style="margin-top:14px"><table class="num fit" id="tCalib"></table></div>
+    <p class="note" id="calibNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 9 &mdash; Is it better than simply asking fewer times?</h2>
+    <p>
+      Saving samples is easy: lower the budget. So the fair comparison is against a fixed vote that costs the same.
+      Turning the threshold up and down traces one set of points, and changing a fixed budget traces a curve. The
+      adaptive points are above the curve at every threshold I tried. There are two reasons. It takes
+      samples away from clear questions and gives them to harder ones. And within one kind of question, it stops the
+      lopsided runs early and carries on with the even ones, which are the runs that need it. The paper made the same
+      comparison on real models and also found adaptive ahead at equal cost.
+    </p>
+    <div class="chart" id="chCurve"></div>
+    <div class="tblwrap"><table class="num" id="tSure"></table></div>
+    <p class="note" id="sureNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 10 &mdash; Samples or seconds: how many to send at once</h2>
+    <p>
+      A fixed vote can send all its calls at the same moment and wait once. Stopping early means looking before you
+      send more, so you wait in rounds. Bigger rounds wait less and waste more. There is a better choice than a
+      fixed size. Before each round, ask how soon the rule could possibly fire if every new sample backed the leader,
+      and send that many together. None of them can be wasted, because the rule could not have stopped any
+      sooner. With a budget of forty the first free round is twenty-one samples. I count a round as one unit of
+      waiting, which ignores that a round is as slow as its slowest call.
+    </p>
+    <div class="tblwrap"><table class="num" id="tRounds40"></table></div>
+    <p class="note" id="roundsNote"></p>
+    <div class="tblwrap" style="margin-top:14px"><table class="num fit" id="tRounds5"></table></div>
+    <p class="note" id="rounds5Note"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 11 &mdash; What I would do, and what this page does not cover</h2>
+    <p>
+      Turn the free test on for every majority vote, whatever the budget. It cannot change an answer, and it is one
+      line of code. Send rounds of the &ldquo;cannot be wasted&rdquo; size. Add the 0.95 test when the budget is
+      eight or more and a small share of changed answers is acceptable. Keep it off when results must match the
+      full vote, for example when you compare against an old benchmark run. Whatever you choose, log the number of samples used for each question. A
+      question that ran to the end of its budget is one the model could not agree on, and it is a good one to send to
+      a person.
+    </p>
+    <h3>Not covered</h3>
+    <p>
+      No model was called, so none of these percentages transfer to yours. The savings depend on the mix of
+      questions, and mine is invented. Real samples may be related to each other, for example when they share a
+      misreading, while mine are independent. Answers here match exactly or not at all, while real ones need tidying
+      first. I count samples, not tokens. If your API charges less for several replies to one prompt, or for a repeated prompt, big rounds are
+      cheaper than this page suggests. I did not simulate the paper&rsquo;s other stopping rules or its method for code.
+    </p>
+  </div>
+</section>
+
+<!-- ======================================================== BUILD -->
+<section id="build" class="stack hidden">
+  <div class="card">
+    <h2>1. A prompt whose answers can be counted</h2>
+    <p>
+      A vote compares answers as text, so &ldquo;1,200&rdquo; and &ldquo;1200 dollars&rdquo; would split it. Ask for the
+      reasoning first, then one last line in a fixed form. Replace the last line with your own question.
+    </p>
+    <div class="codebar"><button type="button" class="mini" data-copy="code1">Copy the prompt</button></div>
+    <pre id="code1" class="wraptext"></pre>
+  </div>
+  <div class="card">
+    <h2>2. Read the answer back out</h2>
+    <p>
+      Take the last ANSWER line, drop the decoration, and write equal numbers in the same way. A reply with no such
+      line returns null. It still costs a sample, but it does not vote.
+    </p>
+    <pre id="code2"></pre>
+    <div class="tblwrap" style="margin-top:10px"><table class="num fit" id="tRead"></table></div>
+  </div>
+  <div class="card">
+    <h2>3. Keep the score as answers arrive</h2>
+    <p>
+      Only three things matter: who leads, their votes, and the votes of second place. One vote changes a
+      count by one, so the update needs no loop. In a tie the earlier leader keeps the lead.
+    </p>
+    <pre id="code3"></pre>
+  </div>
+  <div class="card">
+    <h2>4. The two tests</h2>
+    <p>
+      The first is a single comparison. The second is the paper&rsquo;s, written as a sum of binomial coefficients, so
+      it needs no statistics library. The budget running out is the third way to stop.
+    </p>
+    <pre id="code4"></pre>
+  </div>
+  <div class="card">
+    <h2>5. How many to send next</h2>
+    <p>
+      Try one more vote for the leader, then two, then three, until the rule would fire. That is the largest round
+      with no waste. It works for either test, or both together.
+    </p>
+    <pre id="code5"></pre>
+  </div>
+  <div class="card">
+    <h2>6. The whole loop, for any chat API</h2>
+    <p>
+      This box is complete: it holds every function above plus the loop. You supply <code>ask</code>, which sends one prompt and
+      returns the reply as text. The self-check at the bottom of this page runs exactly this text with a pretend <code>ask</code>.
+    </p>
+    <div class="codebar"><button type="button" class="mini" data-copy="code6">Copy the loop</button></div>
+    <pre id="code6"></pre>
+  </div>
+  <div class="card">
+    <h2>7. Exact averages, without rolling dice</h2>
+    <p>
+      The tables are not estimates. This walks through every possible set of counts, one sample at a time, and adds up the
+      probabilities. After a stop it keeps walking to the end of the budget, so it can compare the early
+      answer with the full vote.
+    </p>
+    <pre id="code7"></pre>
+  </div>
+  <div class="card">
+    <h2>8. Roll the dice anyway</h2>
+    <p>
+      The walk and the voting loop keep count in different ways, so each can catch a mistake in the other. They share the
+      two tests, which are checked on their own below. Here the voting loop runs on 20,000 seeded votes of each shape, with
+      both tests on and a budget of forty.
+    </p>
+    <pre id="code8"></pre>
+    <div class="tblwrap" style="margin-top:10px"><table class="num" id="tTrials"></table></div>
+    <p class="note" id="trialsNote"></p>
+  </div>
+  <div class="card">
+    <h2>9. Self-check</h2>
+    <p class="note" style="margin:0 0 10px">
+      Running in your browser now, on the same engine as every table on this page. The tables in Understand were
+      recorded from that engine. Some of them are recomputed below and must match the recording.
+    </p>
+    <div id="selftest"><p class="note">Running&hellip;</p></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">
+      PromptFromZero &middot; Day 85 &middot; Adaptive consistency. Stopping when the lead is larger than what is left
+      costs nothing. Stopping when you are fairly sure costs a few changed answers, so decide whether you can
+      accept them.
+    </p>
+  </div>
+</footer>
+</div>
+
+<script>
+// ===== ENGINE:BEGIN =====
+// ======================================================================
+// ADAPTIVE CONSISTENCY - stop sampling once the vote is settled.
+//
+// The numbers on this page are a SIMULATION. No language model was run. A
+// "question" is a list of four odds, one per possible answer, and a "sample"
+// is one draw from them. The stopping rules are never told which answer is
+// right; that is looked up afterwards, for scoring. Everything is a pure
+// function of its inputs, and every random draw comes from a seed.
+// ======================================================================
+const ENGINE = (() => {
+
+  const LABELS = ["A", "B", "C", "D"];
+
+  // Three invented shapes of disagreement, in percent. `right` is only used
+  // for scoring, so the same shape can be a question whose favourite answer is
+  // right, or one whose favourite answer is wrong.
+  const SHAPES = {
+    clear: [90, 6, 3, 1],
+    split: [60, 20, 12, 8],
+    close: [42, 36, 14, 8]
+  };
+  const KINDS = [
+    { id: "clearR", shape: "clear", right: 0, weight: 40 },
+    { id: "splitR", shape: "split", right: 0, weight: 25 },
+    { id: "closeR", shape: "close", right: 0, weight: 12 },
+    { id: "closeW", shape: "close", right: 1, weight: 8 },
+    { id: "splitW", shape: "split", right: 1, weight: 10 },
+    { id: "clearW", shape: "clear", right: 1, weight: 5 }
+  ];
+
+  // ---------------------------------------------------- seeded sampling
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function drawOne(odds, rand) {
+    let u = rand() * odds.reduce((sum, o) => sum + o, 0);
+    for (let i = 0; i < odds.length; i++) { u -= odds[i]; if (u < 0) return i; }
+    return odds.length - 1;
+  }
+  function drawMany(odds, n, seed) {
+    const rand = mulberry32(seed), out = [];
+    for (let i = 0; i < n; i++) out.push(drawOne(odds, rand));
+    return out;
+  }
+
+  // ---------------------------------------------------------- the count
+  // A tie goes to the answer that reached that count first. A new leader was level
+  // with the old one a vote ago, so `second` already holds the old leader's count.
+  function newTally() {
+    return { counts: new Map(), leader: null, first: 0, second: 0 };
+  }
+  function addVote(t, answer) {
+    const c = (t.counts.get(answer) || 0) + 1;
+    t.counts.set(answer, c);
+    if (answer === t.leader) t.first = c;
+    else if (c > t.first) { t.leader = answer; t.first = c; }
+    else if (c > t.second) t.second = c;
+  }
+
+  // -------------------------------------------------- the two stop tests
+  // The free test: the lead is larger than the number of samples left.
+  function settled(first, second, left) {
+    return first - second > left;
+  }
+
+  // The paper's test. Suppose the leader and the runner-up were the only two
+  // answers, and every split between them were equally likely beforehand. How
+  // sure are we that the leader really is the more likely one? That is the
+  // chance that a Beta(first + 1, second + 1) variable is above one half. For
+  // whole numbers it is a sum of binomial coefficients over a power of two.
+  const known = [];                            // each pair is worked out once
+  function confidence(first, second) {
+    const row = known[first] || (known[first] = []);
+    if (row[second] !== undefined) return row[second];
+    const n = first + second + 1;
+    let term = 1, sum = 0;                     // term = n choose j
+    for (let j = 0; j <= first; j++) { sum += term; term = term * (n - j) / (j + 1); }
+    return (row[second] = sum / Math.pow(2, n));
+  }
+
+  // rule = { max, free, sure, batch }
+  //   max    the most samples you will pay for
+  //   free   true: stop when the vote is settled
+  //   sure   a threshold such as 0.95: stop when confidence reaches it; 0 = off
+  //   batch  samples per round: a number, or "fit"
+  function shouldStop(rule, first, second, left) {
+    if (left === 0) return true;
+    if (rule.free && settled(first, second, left)) return true;
+    return rule.sure > 0 && confidence(first, second) >= rule.sure;
+  }
+
+  // The most samples that can go out together without wasting one. The rule
+  // could not fire any sooner, even if every one of them backed the leader.
+  function fitBatch(rule, first, second, left) {
+    let m = 1;
+    while (m < left && !shouldStop(rule, first + m, second, left - m)) m += 1;
+    return m;
+  }
+  function nextBatch(rule, first, second, left) {
+    return rule.batch === "fit" ? fitBatch(rule, first, second, left) : Math.min(rule.batch || 1, left);
+  }
+
+  // -------------------------------------------------------- one question
+  // `answers` is what the model would say, in order. The vote reads only as
+  // many as it needs.
+  function vote(answers, rule) {
+    const t = newTally();
+    let used = 0, rounds = 0;
+    do {
+      const size = nextBatch(rule, t.first, t.second, rule.max - used);
+      for (let i = 0; i < size; i++) addVote(t, answers[used++]);
+      rounds += 1;
+    } while (!shouldStop(rule, t.first, t.second, rule.max - used));
+    return { answer: t.leader, used, rounds, first: t.first, second: t.second };
+  }
+  const fullVote = (answers) => vote(answers, { max: answers.length, batch: answers.length });
+
+  // --------------------------------------------- the same, with a real API
+  function buildPrompt(question) {
+    return [
+      "Solve the problem below. Work through it step by step before you answer.",
+      "",
+      "Then finish with one last line in exactly this form, and write nothing after it:",
+      "ANSWER: <the final answer only: a plain number without units, or the option letter, or yes or no>",
+      "",
+      "Problem:",
+      question
+    ].join("\n");
+  }
+  // The last ANSWER line, tidied so that equal answers compare as equal text.
+  function readAnswer(text) {
+    const lines = [...String(text).matchAll(/^[\s*_`>]*ANSWER\s*:(.*)$/gim)];
+    if (!lines.length) return null;
+    const s = lines[lines.length - 1][1].replace(/^[\s*_`]+|[\s*_`.]+$/g, "").toLowerCase();
+    const number = s.replace(/[$,\s]/g, "");
+    if (/^[-+]?\d+(\.\d+)?$/.test(number) && number.length < 16) return String(Number(number));
+    return s === "" ? null : s;
+  }
+  // `ask` is your own function: it sends one prompt and resolves to the reply.
+  async function askUntilSettled(ask, question, rule) {
+    const prompt = buildPrompt(question), t = newTally();
+    let used = 0, rounds = 0, unreadable = 0;
+    do {
+      const size = nextBatch(rule, t.first, t.second, rule.max - used);
+      const replies = await Promise.all(Array.from({ length: size }, () => ask(prompt)));
+      for (const reply of replies) {
+        const answer = readAnswer(reply);
+        if (answer === null) unreadable += 1; else addVote(t, answer);
+      }
+      used += size; rounds += 1;
+    } while (!shouldStop(rule, t.first, t.second, rule.max - used));
+    return { answer: t.leader, votes: t.first, used, rounds, unreadable };
+  }
+
+  // ------------------------------------------------- exact, not sampled
+  // Walk every possible set of counts, one sample at a time, carrying its
+  // probability. After a stop the walk carries on to `max`, remembering what
+  // was returned, so the early answer can be compared with the full vote. It is
+  // a generator that pauses after each sample, so a page can stay responsive.
+  function* walk(odds, rule) {
+    const N = rule.max, W = N + 1, fit = rule.batch === "fit", batch = fit ? 1 : rule.batch || 1;
+    const total = odds.reduce((sum, o) => sum + o, 0), p = odds.map((o) => o / total), step = [W * W, W, 1, 0];
+    // 20 slots per set of counts: (still sampling, or returned A to D) x current leader
+    let now = new Float64Array(W * W * W * 20), next = new Float64Array(W * W * W * 20);
+    const used = new Array(W).fill(0), ahead = [0, 0, 0, 0], joint = [0, 1, 2, 3].map(() => [0, 0, 0, 0]);
+    now[0] = 1;
+    for (let n = 1; n <= N; n++) {
+      const left = N - n, check = n % batch === 0 || left === 0;
+      for (let a = 0; a < n; a++) for (let b = 0; a + b < n; b++) for (let c = 0; a + b + c < n; c++) {
+        const at = a * W * W + b * W + c, v = [a, b, c, n - 1 - a - b - c];
+        for (let slot = 0; slot < 20; slot++) {
+          const mass = now[at * 20 + slot];
+          if (mass === 0) continue;
+          now[at * 20 + slot] = 0;
+          for (let x = 0; x < 4; x++) {
+            if (p[x] === 0) continue;
+            const m = mass * p[x];
+            let returned = slot >> 2, leader = slot & 3;
+            v[x] += 1;
+            if (n === 1 || v[x] > v[leader]) leader = x;
+            if (returned === 0 && check) {
+              let second = 0;
+              for (let y = 0; y < 4; y++) if (y !== leader && v[y] > second) second = v[y];
+              if (shouldStop(rule, v[leader], second, left)) {
+                returned = leader + 1;
+                used[n] += m;
+                if (left > 0) ahead[leader] += m;            // stopped before the budget ran out
+              }
+            }
+            v[x] -= 1;
+            if (left === 0) joint[returned - 1][leader] += m;
+            else next[(at + step[x]) * 20 + returned * 4 + leader] += m;
+          }
+        }
+      }
+      [now, next] = [next, now];
+      yield n;
+    }
+    let samples = 0, rounds = 0, same = 0;
+    used.forEach((m, n) => { samples += m * n; rounds += m * Math.ceil(n / batch); });
+    for (let i = 0; i < 4; i++) same += joint[i][i];
+    return {
+      samples, rounds: fit ? yield* walkRounds(p, rule) : rounds, changed: 1 - same, used, ahead, joint,
+      early: joint.map((row) => row.reduce((sum, m) => sum + m, 0)),
+      full: joint.map((_, j) => joint.reduce((sum, row) => sum + row[j], 0))
+    };
+  }
+
+  // Average rounds when every batch is the "fit" size. This walk also has to
+  // remember how many samples are still to come back before the next check.
+  function* walkRounds(p, rule) {
+    const N = rule.max, W = N + 1, step = [W * W, W, 1, 0];
+    let now = new Float64Array(W * W * W * W), next = new Float64Array(W * W * W * W), rounds = 0;
+    now[fitBatch(rule, 0, 0, N)] = 1;
+    for (let n = 1; n <= N; n++) {
+      for (let a = 0; a < n; a++) for (let b = 0; a + b < n; b++) for (let c = 0; a + b + c < n; c++) {
+        const at = a * W * W + b * W + c, v = [a, b, c, n - 1 - a - b - c];
+        for (let wait = 1; wait <= N - n + 1; wait++) {
+          const mass = now[at * W + wait];
+          if (mass === 0) continue;
+          now[at * W + wait] = 0;
+          for (let x = 0; x < 4; x++) {
+            if (p[x] === 0) continue;
+            let more = wait - 1;
+            if (more === 0) {
+              rounds += mass * p[x];
+              v[x] += 1;
+              let first = 0, second = 0;
+              for (const c4 of v) if (c4 > first) { second = first; first = c4; } else if (c4 > second) second = c4;
+              v[x] -= 1;
+              if (shouldStop(rule, first, second, N - n)) continue;
+              more = fitBatch(rule, first, second, N - n);
+            }
+            next[(at + step[x]) * W + more] += mass * p[x];
+          }
+        }
+      }
+      [now, next] = [next, now];
+      yield n;
+    }
+    return rounds;
+  }
+  function exact(odds, rule) {
+    const steps = walk(odds, rule);
+    let s = steps.next();
+    while (!s.done) s = steps.next();
+    return s.value;
+  }
+
+  // ------------------------------------------- what the threshold means
+  // Yes/no questions whose true split is itself drawn evenly from 0 to 1.
+  // How often does an early stop back the less likely answer? A stop on the very
+  // last sample is not an early one, so it is left out.
+  function calibration(max, sure) {
+    let ways = [1], stopped = 0, wrong = 0;      // ways[a] = orders with a yes votes and no stop yet
+    for (let n = 1; n < max; n++) {
+      const next = new Array(n + 1).fill(0);
+      ways.forEach((w, a) => { next[a] += w; next[a + 1] += w; });
+      ways = next.map((w, a) => {
+        const first = Math.max(a, n - a), second = n - first, conf = confidence(first, second);
+        if (w === 0 || conf < sure) return w;
+        let mass = w / (n + 1);                  // w x a! (n-a)! / (n+1)!
+        for (let i = 1; i <= second; i++) mass *= i / (first + i);
+        stopped += mass; wrong += mass * (1 - conf);
+        return 0;
+      });
+    }
+    return { stopped, wrong, rate: wrong / stopped };
+  }
+
+  // ------------------------------------------------------ seeded trials
+  function simulate(odds, rule, runs, seed) {
+    const rand = mulberry32(seed), early = [0, 0, 0, 0];
+    let used = 0, rounds = 0, changed = 0;
+    for (let r = 0; r < runs; r++) {
+      const answers = [];
+      for (let i = 0; i < rule.max; i++) answers.push(drawOne(odds, rand));
+      const v = vote(answers, rule);
+      used += v.used; rounds += v.rounds; early[v.answer] += 1;
+      if (v.answer !== fullVote(answers).answer) changed += 1;
+    }
+    return { runs, samples: used / runs, rounds: rounds / runs, changed: changed / runs, early: early.map((x) => x / runs) };
+  }
+
+  return { LABELS, SHAPES, KINDS, mulberry32, drawOne, drawMany, newTally, addVote, settled, confidence, shouldStop,
+           fitBatch, nextBatch, vote, fullVote, buildPrompt, readAnswer, askUntilSettled, walk, exact, calibration, simulate };
+})();
+// ===== ENGINE:END =====
+</script>
+
+<script>
+// ===== RECORDED:BEGIN =====
+// Output of ENGINE.exact, ENGINE.calibration and ENGINE.simulate, rounded to nine
+// decimals. The page recomputes part of this below, and the verifier recomputes
+// all of it another way.
+const RECORDED = {
+  "budget": [
+    {"max":3,"free":{"clear":[2.1854,0],"split":[2.5792,0],"close":[2.668,0]},"paper":{"clear":[3,0],"split":[3,0],"close":[3,0]},"both":{"clear":[2.1854,0],"split":[2.5792,0],"close":[2.668,0]}},
+    {"max":5,"free":{"clear":[3.32212134,0],"split":[4.26314496,0],"close":[4.52501472,0]},"paper":{"clear":[4.34388622,0],"split":[4.86855168,0],"close":[4.95166176,0]},"both":{"clear":[3.32212134,0],"split":[4.26314496,0],"close":[4.52501472,0]}},
+    {"max":7,"free":{"clear":[4.43935902,0],"split":[5.901209887,0],"close":[6.377532653,0]},"paper":{"clear":[5.03165866,0],"split":[6.60565504,0],"close":[6.85498528,0]},"both":{"clear":[4.43935902,0],"split":[5.901209887,0],"close":[6.377532653,0]}},
+    {"max":8,"free":{"clear":[5.478874356,0],"split":[6.796909031,0],"close":[7.309745798,0]},"paper":{"clear":[5.162968302,0],"split":[7.399340845,0],"close":[7.788313057,0]},"both":{"clear":[4.753938226,0],"split":[6.601798258,0],"close":[7.220963597,0]}},
+    {"max":9,"free":{"clear":[5.549933324,0],"split":[7.452459161,0],"close":[8.162194791,0]},"paper":{"clear":[5.242621816,8.663e-06],"split":[8.10939728,0.000188973],"close":[8.695598446,0.000418527]},"both":{"clear":[4.820978977,8.663e-06],"split":[7.235993434,0.000188973],"close":[8.053684697,0.000418527]}},
+    {"max":10,"free":{"clear":[6.566155892,0],"split":[8.288885912,0],"close":[9.088528435,0]},"paper":{"clear":[5.319290753,1.0471e-05],"split":[8.791379767,0.000388159],"close":[9.592753822,0.000892204]},"both":{"clear":[5.119723029,1.0471e-05],"split":[7.907265694,0.000388159],"close":[8.914000788,0.000892204]}},
+    {"max":15,"free":{"clear":[8.872558954,0],"split":[11.939102011,0],"close":[13.571400437,0]},"paper":{"clear":[5.404808401,1.3916e-05],"split":[11.593746057,0.001316758],"close":[13.922719752,0.004075976]},"both":{"clear":[5.371809289,1.3916e-05],"split":[10.610949311,0.001316758],"close":[12.989440663,0.004075976]}},
+    {"max":20,"free":{"clear":[11.977124022,0],"split":[15.583440133,0],"close":[18.116473281,0]},"paper":{"clear":[5.410638289,1.4026e-05],"split":[13.380320365,0.001960092],"close":[17.922195872,0.007973285]},"both":{"clear":[5.40669143,1.4026e-05],"split":[12.584199497,0.001960092],"close":[16.872751655,0.007973285]}},
+    {"max":30,"free":{"clear":[17.376495801,0],"split":[22.757628691,0],"close":[27.301004522,0]},"paper":{"clear":[5.411111764,1.403e-05],"split":[15.30101117,0.002603052],"close":[25.25021742,0.016874152]},"both":{"clear":[5.411063739,1.403e-05],"split":[14.783240421,0.002603052],"close":[23.96711825,0.016874152]}},
+    {"max":40,"free":{"clear":[22.779696675,0],"split":[29.895203835,0],"close":[36.580981513,0]},"paper":{"clear":[5.411113917,1.403e-05],"split":[16.129987951,0.002819619],"close":[31.952068556,0.02594203]},"both":{"clear":[5.411113421,1.403e-05],"split":[15.833894169,0.002819619],"close":[30.496344875,0.02594203]}}
+  ],
+  "cost": {"clear":{"joint":[[0.99998597,0,0,0],[1.3205e-05,0,0,0],[8.15e-07,0,0,0],[1e-08,0,0,0]],"samples":5.411113421},"split":{"joint":[[0.995903454,5.5714e-05,5.22e-07,1.1e-08],[0.0024623,0.001252784,8.5e-08,3e-09],[0.000254786,5.79e-07,2.3351e-05,1e-09],[4.5512e-05,1.04e-07,3e-09,7.92e-07]],"samples":15.833894169},"close":{"joint":[[0.650196615,0.010158248,1.1407e-05,9e-08],[0.015201894,0.322855335,9.243e-06,7.8e-08],[0.000339248,0.000175085,0.00099338,1e-08],[3.0681e-05,1.597e-05,7.5e-08,1.2639e-05]],"samples":30.496344875}},
+  "sure": [
+    {"sure":0.8,"clear":[2.46215229,0.005165303,0.994834697,0.004091907,0.000970499,0.000102896],"split":[5.360697838,0.102388023,0.897251812,0.071596816,0.022195735,0.008955638],"close":[9.0034311,0.299309081,0.571397931,0.384688248,0.034470026,0.009443795]},
+    {"sure":0.9,"clear":[4.018815722,0.000247699,0.999752301,0.000219574,2.7124e-05,1.001e-06],"split":[11.316721679,0.015164753,0.983855388,0.013432307,0.002144204,0.0005681],"close":[23.34347038,0.089031222,0.644318439,0.350375451,0.004709301,0.000596809]},
+    {"sure":0.95,"clear":[5.411113421,1.403e-05,0.99998597,1.3205e-05,8.15e-07,1e-08],"split":[15.833894169,0.002819619,0.995959701,0.003715171,0.000278717,4.6411e-05],"close":[30.496344875,0.02594203,0.660366361,0.33806655,0.001507723,5.9365e-05]},
+    {"sure":0.99,"clear":[8.679441478,4.7e-08,0.999999953,4.7e-08,1e-09,0],"split":[24.049308511,7.7745e-05,0.998593931,0.001377928,2.7068e-05,1.073e-06],"close":[35.797333073,0.001197957,0.665552687,0.333413378,0.001020858,1.3078e-05]},
+    {"sure":0.999,"clear":[13.117052345,0,1,0,0,0],"split":[28.844619203,5.05e-07,0.998665629,0.001309598,2.3967e-05,8.07e-07],"close":[36.543037234,1.5659e-05,0.665766178,0.333206888,0.001014116,1.2818e-05]}
+  ],
+  "fixed": [
+    {"max":1,"clear":[0.9,0.06,0.03,0.01],"split":[0.6,0.2,0.12,0.08],"close":[0.42,0.36,0.14,0.08]},
+    {"max":2,"clear":[0.9,0.06,0.03,0.01],"split":[0.6,0.2,0.12,0.08],"close":[0.42,0.36,0.14,0.08]},
+    {"max":3,"clear":[0.97686,0.014724,0.006462,0.001954],"split":[0.70752,0.15584,0.083904,0.052736],"close":[0.45696,0.37008,0.11312,0.05984]},
+    {"max":4,"clear":[0.9852192,0.01124928,0.00308664,0.00044488],"split":[0.762048,0.142016,0.0625536,0.0333824],"close":[0.486864,0.386208,0.088592,0.038336]},
+    {"max":5,"clear":[0.9949392,0.003827434,0.001098128,0.000135239],"split":[0.800064,0.123584,0.051367219,0.024984781],"close":[0.501944083,0.388936858,0.079563142,0.029555917]},
+    {"max":6,"clear":[0.997172127,0.002359347,0.000430885,3.764e-05],"split":[0.833545728,0.107105792,0.040490496,0.018857984],"close":[0.515738845,0.390552399,0.069070588,0.024638167]},
+    {"max":7,"clear":[0.998938232,0.000899956,0.000152605,9.207e-06],"split":[0.862985318,0.092888576,0.031019751,0.013106355],"close":[0.530881891,0.393723564,0.057178436,0.018216109]},
+    {"max":8,"clear":[0.999410802,0.000523702,6.2944e-05,2.552e-06],"split":[0.884057518,0.081617039,0.024875029,0.009450413],"close":[0.541597742,0.394645337,0.050082663,0.013674258]},
+    {"max":9,"clear":[0.999761831,0.000214373,2.3081e-05,7.14e-07],"split":[0.902002362,0.071021079,0.019918129,0.00705843],"close":[0.550855328,0.394147357,0.044078018,0.010919297]},
+    {"max":10,"clear":[0.999872508,0.000118383,8.918e-06,1.9e-07],"split":[0.917158058,0.061940928,0.01568611,0.005214905],"close":[0.559723756,0.393777626,0.037731148,0.00876747]},
+    {"max":11,"clear":[0.999945047,5.1423e-05,3.479e-06,5.2e-08],"split":[0.929545485,0.054158981,0.012509364,0.00378617],"close":[0.56739488,0.392879982,0.032951955,0.006773183]},
+    {"max":12,"clear":[0.999971262,2.7387e-05,1.337e-06,1.4e-08],"split":[0.939827816,0.047351267,0.010029496,0.002791421],"close":[0.574179107,0.391492143,0.029030434,0.005298316]},
+    {"max":13,"clear":[0.999987132,1.2352e-05,5.12e-07,4e-09],"split":[0.94854477,0.041392252,0.007989472,0.002073505],"close":[0.580546502,0.389994044,0.025236564,0.00422289]},
+    {"max":14,"clear":[0.999993359,6.439e-06,2.01e-07,1e-09],"split":[0.955827438,0.036232529,0.006397791,0.001542243],"close":[0.58621928,0.388228529,0.022150951,0.003401239]},
+    {"max":15,"clear":[0.99999694,2.982e-06,7.8e-08,0],"split":[0.962007,0.031721749,0.005133252,0.001137999],"close":[0.591464914,0.386296476,0.019551312,0.002687298]},
+    {"max":16,"clear":[0.99999844,1.53e-06,3e-08,0],"split":[0.967261288,0.027787927,0.004107827,0.000842958],"close":[0.596422348,0.384330804,0.017121518,0.00212533]},
+    {"max":17,"clear":[0.999999265,7.23e-07,1.2e-08,0],"split":[0.971713842,0.024360215,0.003297934,0.000628009],"close":[0.600974746,0.38224445,0.015079072,0.001701732]},
+    {"max":18,"clear":[0.999999628,3.67e-07,5e-09,0],"split":[0.975515009,0.021362134,0.002653459,0.000469398],"close":[0.605209869,0.38005789,0.013353643,0.001378598]},
+    {"max":19,"clear":[0.999999822,1.76e-07,2e-09,0],"split":[0.978781343,0.018740671,0.002129618,0.000348369],"close":[0.609265249,0.37787681,0.011758819,0.001099123]},
+    {"max":20,"clear":[0.999999911,8.9e-08,1e-09,0],"split":[0.981576823,0.016452004,0.001712089,0.000259085],"close":[0.613081297,0.375664485,0.010378735,0.000875484]},
+    {"max":21,"clear":[0.999999957,4.3e-08,0,0],"split":[0.983978143,0.01444857,0.001379632,0.000193655],"close":[0.61667746,0.37340912,0.009208513,0.000704907]},
+    {"max":22,"clear":[0.999999978,2.2e-08,0,0],"split":[0.986050933,0.012693412,0.001110626,0.000145029],"close":[0.620123477,0.371155996,0.008147915,0.000572612]},
+    {"max":23,"clear":[0.999999989,1.1e-08,0,0],"split":[0.987840947,0.011156922,0.000894107,0.000108024],"close":[0.623421457,0.36890967,0.007209869,0.000459005]},
+    {"max":24,"clear":[0.999999995,5e-09,0,0],"split":[0.989387653,0.009810672,0.000721064,8.0612e-05],"close":[0.626570125,0.3666582,0.00640387,0.000367806]},
+    {"max":25,"clear":[0.999999997,3e-09,0,0],"split":[0.990728269,0.008629816,0.000581542,6.0372e-05],"close":[0.629601418,0.364417301,0.005684001,0.000297279]},
+    {"max":26,"clear":[0.999999999,1e-09,0,0],"split":[0.991891754,0.00759397,0.000469008,4.5268e-05],"close":[0.632523022,0.362191323,0.005043796,0.00024186]},
+    {"max":27,"clear":[0.999999999,1e-09,0,0],"split":[0.99290269,0.006684958,0.00037854,3.3812e-05],"close":[0.635340799,0.35997881,0.004485688,0.000194704]},
+    {"max":28,"clear":[1,0,0,0],"split":[0.993782321,0.005886755,0.000305632,2.5292e-05],"close":[0.638068866,0.357784916,0.003989497,0.000156722]},
+    {"max":29,"clear":[1,0,0,0],"split":[0.994548649,0.005185574,0.00024681,1.8967e-05],"close":[0.640713551,0.355611531,0.003547915,0.000127003]},
+    {"max":30,"clear":[1,0,0,0],"split":[0.995216974,0.004569374,0.000199416,1.4237e-05],"close":[0.643278895,0.353457454,0.003160188,0.000103463]},
+    {"max":31,"clear":[1,0,0,0],"split":[0.995800576,0.004027617,0.000161151,1.0656e-05],"close":[0.6457749,0.351326178,0.00281535,8.3571e-05]},
+    {"max":32,"clear":[1,0,0,0],"split":[0.996310607,0.003551154,0.000130255,7.984e-06],"close":[0.64820604,0.349218524,0.002507943,6.7493e-05]},
+    {"max":33,"clear":[1,0,0,0],"split":[0.996756728,0.003131947,0.000105332,5.994e-06],"close":[0.650575097,0.347133317,0.00223678,5.4806e-05]},
+    {"max":34,"clear":[1,0,0,0],"split":[0.997147332,0.002762968,8.5198e-05,4.503e-06],"close":[0.652887857,0.345071663,0.00199578,4.47e-05]},
+    {"max":35,"clear":[1,0,0,0],"split":[0.997489608,0.0024381,6.8917e-05,3.376e-06],"close":[0.655148727,0.34303456,0.001780513,3.62e-05]},
+    {"max":36,"clear":[1,0,0,0],"split":[0.997789721,0.00215198,5.5767e-05,2.532e-06],"close":[0.657359798,0.341021141,0.001589749,2.9312e-05]},
+    {"max":37,"clear":[1,0,0,0],"split":[0.998053062,0.001899895,4.5139e-05,1.903e-06],"close":[0.659524531,0.339031413,0.001420214,2.3842e-05]},
+    {"max":38,"clear":[1,0,0,0],"split":[0.998284297,0.001677731,3.6541e-05,1.431e-06],"close":[0.661646105,0.337065666,0.001268765,1.9465e-05]},
+    {"max":39,"clear":[1,0,0,0],"split":[0.998487458,0.001481882,2.9586e-05,1.074e-06],"close":[0.66372666,0.335123524,0.00113402,1.5797e-05]},
+    {"max":40,"clear":[1,0,0,0],"split":[0.998666052,0.00130918,2.3962e-05,8.06e-07],"close":[0.665768438,0.333204638,0.001014105,1.2818e-05]}
+  ],
+  "rounds": {"5":{"free":[{"batch":1,"clear":[3.32212134,3.32212134,0],"split":[4.26314496,4.26314496,0],"close":[4.52501472,4.52501472,0]},{"batch":2,"clear":[4.05136534,2.05136534,0],"split":[4.48938496,2.48938496,0],"close":[4.64901472,2.64901472,0]},{"batch":4,"clear":[4.05136534,1.05136534,0],"split":[4.48938496,1.48938496,0],"close":[4.64901472,1.64901472,0]},{"batch":"fit","clear":[3.32212134,1.30743334,0],"split":[4.26314496,2.07306496,0],"close":[4.52501472,2.27301472,0]},{"batch":5,"clear":[5,1,0],"split":[5,1,0],"close":[5,1,0]}],"both":[{"batch":1,"clear":[3.32212134,3.32212134,0],"split":[4.26314496,4.26314496,0],"close":[4.52501472,4.52501472,0]},{"batch":2,"clear":[4.05136534,2.05136534,0],"split":[4.48938496,2.48938496,0],"close":[4.64901472,2.64901472,0]},{"batch":4,"clear":[4.05136534,1.05136534,0],"split":[4.48938496,1.48938496,0],"close":[4.64901472,1.64901472,0]},{"batch":"fit","clear":[3.32212134,1.30743334,0],"split":[4.26314496,2.07306496,0],"close":[4.52501472,2.27301472,0]},{"batch":5,"clear":[5,1,0],"split":[5,1,0],"close":[5,1,0]}]},"40":{"free":[{"batch":1,"clear":[22.779696675,22.779696675,0],"split":[29.895203835,29.895203835,0],"close":[36.580981513,36.580981513,0]},{"batch":2,"clear":[23.224628183,11.612314091,0],"split":[30.389954964,15.194977482,0],"close":[37.01525502,18.50762751,0]},{"batch":4,"clear":[24.379863514,6.094965878,0],"split":[31.386712676,7.846678169,0],"close":[37.817777885,9.454444471,0]},{"batch":8,"clear":[24.75604931,3.094506164,0],"split":[33.322957516,4.16536969,0],"close":[39.151608129,4.893951016,0]},{"batch":"fit","clear":[22.779696675,2.015003176,0],"split":[29.895203835,3.538452089,0],"close":[36.580981513,5.003586927,0]},{"batch":40,"clear":[40,1,0],"split":[40,1,0],"close":[40,1,0]}],"both":[{"batch":1,"clear":[5.411113421,5.411113421,1.403e-05],"split":[15.833894169,15.833894169,0.002819619],"close":[30.496344875,30.496344875,0.02594203]},{"batch":2,"clear":[5.680522762,2.840261381,1.3872e-05],"split":[16.693171548,8.346585774,0.002541815],"close":[31.502191397,15.751095699,0.022274491]},{"batch":4,"clear":[5.792831761,1.44820794,1.3869e-05],"split":[17.756518535,4.439129634,0.002447424],"close":[32.696143496,8.174035874,0.020177407]},{"batch":8,"clear":[8.874912447,1.109364056,1.19e-07],"split":[20.96620006,2.620775008,0.000662978],"close":[35.565945315,4.445743164,0.009695025]},{"batch":"fit","clear":[5.411113421,1.471845668,1.403e-05],"split":[15.833894169,4.534644033,0.002819619],"close":[30.496344875,7.839014402,0.02594203]},{"batch":40,"clear":[40,1,0],"split":[40,1,0],"close":[40,1,0]}]}},
+  "yesno": [
+    {"p":90,"samples":5.621761715,"ahead":[0.999895329,0.000103813],"early":[0.999896186,0.000103814],"full":[1,0]},
+    {"p":75,"samples":11.389621912,"ahead":[0.975338352,0.00500106],"early":[0.994721436,0.005278564],"full":[0.999626357,0.000373643]},
+    {"p":65,"samples":19.6522005,"ahead":[0.76757786,0.025721206],"early":[0.955089281,0.044910719],"full":[0.973213277,0.026786723]},
+    {"p":60,"samples":24.160820943,"ahead":[0.570022931,0.053931027],"early":[0.875614709,0.124385291],"full":[0.897941369,0.102058631]},
+    {"p":55,"samples":27.489920571,"ahead":[0.36821698,0.109340803],"early":[0.719408089,0.280591911],"full":[0.735684968,0.264315032]},
+    {"p":52,"samples":28.514013311,"ahead":[0.266363832,0.163173925],"early":[0.592046058,0.407953942],"full":[0.599288936,0.400711064]}
+  ],
+  "calib": [
+    {"max":10,"at":[[0.8,0.942857143,0.140664457],[0.9,0.738095238,0.066028226],[0.95,0.542857143,0.032277961],[0.99,0.285714286,0.0078125]]},
+    {"max":20,"at":[[0.8,0.979579554,0.142090718],[0.9,0.856296954,0.067926609],[0.95,0.743067717,0.034437005],[0.99,0.562414168,0.007287519]]},
+    {"max":40,"at":[[0.8,0.99364608,0.142595011],[0.9,0.928826608,0.069482188],[0.95,0.850215992,0.035586599],[0.99,0.703692226,0.007458454]]}
+  ],
+  "trials": {"runs":20000,"seed":85,"at":{"clear":{"samples":5.3915,"rounds":1.46205,"changed":0,"early":[1,0,0,0]},"split":{"samples":15.84685,"rounds":4.53395,"changed":0.00225,"early":[0.99635,0.0034,0.00025,0]},"close":{"samples":30.42185,"rounds":7.83075,"changed":0.0255,"early":[0.66055,0.33775,0.0017,0]}}}
+};
+// ===== RECORDED:END =====
+</script>
+
+<script>
+function showTab(name) {
+  for (const t of ["look", "und", "build"]) document.getElementById(t).classList.toggle("hidden", t !== name);
+  document.getElementById("tabLook").classList.toggle("tab-active", name === "look");
+  document.getElementById("tabUnd").classList.toggle("tab-active", name === "und");
+  document.getElementById("tabBuild").classList.toggle("tab-active", name === "build");
+  redraw();          // a hidden chart has no width, so charts are drawn when their tab opens
+}
+const el = (id) => document.getElementById(id);
+function table(id, head, rows) {
+  el(id).innerHTML =
+    "<tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" +
+    rows.map((r) => "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + ">" +
+      r.cells.map((c, i) => "<td" + (i === 0 ? ' class="txt"' : "") + ">" + c + "</td>").join("") + "</tr>").join("");
+}
+
+// ------------------------------------------------------- number formats
+const R = RECORDED, MINUS = "−";
+const pct = (x, d = 2) => (100 * Math.max(0, x)).toFixed(d) + "%";
+const pts = (x, d = 2) => {
+  const s = (100 * Math.abs(x)).toFixed(d);
+  return Number(s) === 0 ? s : (x > 0 ? "+" : MINUS) + s;
+};
+const num = (x, d = 1) => x.toFixed(d);
+const commas = (n) => n.toLocaleString("en-US");
+const SHAPE_IDS = Object.keys(ENGINE.SHAPES);
+const KIND = Object.fromEntries(ENGINE.KINDS.map((k) => [k.id, k]));
+const kindName = (k) => k.shape + ", favourite is " + (k.right === 0 ? "right" : "wrong");
+const HUE = ["#257de0", "#f47230", "#6a4ce2", "#00b894"];       // answers A to D
+// The average over the invented mix of 100 questions.
+const mix = (f) => ENGINE.KINDS.reduce((sum, k) => sum + k.weight / 100 * f(k), 0);
+
+// ------------------------------------------------ slow work, in slices
+// Runs a generator a few milliseconds at a time, so the page never freezes.
+function inSlices(steps, stillWanted = () => true) {
+  return new Promise((resolve) => {
+    const go = () => {
+      const until = performance.now() + 14;
+      while (performance.now() < until) {
+        if (!stillWanted()) return resolve(null);
+        const s = steps.next();
+        if (s.done) return resolve(s.value);
+      }
+      setTimeout(go, 0);
+    };
+    go();
+  });
+}
+
+// --------------------------------------------------------------- charts
+// o: { xMax, xTitle, lo, hi, ticks, fmt, lines, dots, level, marks, tip, label }
+function plot(id, o) {
+  const box = el(id), W = box.clientWidth;
+  if (!W) return;
+  const H = o.height || 220, L = 40, RIGHT = o.right || 74, T = 16, BOT = 34;
+  const X = (x) => L + (W - L - RIGHT) * x / o.xMax, Y = (y) => T + (H - T - BOT) * (o.hi - y) / (o.hi - o.lo);
+  let g = "";
+  for (const v of o.ticks) {
+    g += '<line x1="' + L + '" x2="' + (W - RIGHT) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7e7e7"/>' +
+      '<text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + o.fmt(v) + "</text>";
+  }
+  const every = o.xMax <= 12 ? 1 : o.xMax <= 20 ? 2 : 5;
+  for (let x = 0; x <= o.xMax; x += every) {
+    g += '<text x="' + X(x) + '" y="' + (H - BOT + 16) + '" text-anchor="middle">' + x + "</text>";
+  }
+  g += '<text x="' + (L + (W - L - RIGHT) / 2) + '" y="' + (H - 3) + '" text-anchor="middle">' + o.xTitle + "</text>";
+  if (o.level !== undefined) {
+    g += '<line x1="' + L + '" x2="' + (W - RIGHT) + '" y1="' + Y(o.level) + '" y2="' + Y(o.level) + '" stroke="#0f172a" stroke-dasharray="2 3"/>' +
+      '<text x="' + (W - RIGHT + 6) + '" y="' + (Y(o.level) + 4) + '" class="end">' + o.levelName + "</text>";
+  }
+  for (const m of o.marks || []) {
+    const flip = X(m.x) > W - RIGHT - 96;
+    g += '<line x1="' + X(m.x) + '" x2="' + X(m.x) + '" y1="' + (T - 4) + '" y2="' + (H - BOT) + '" stroke="#0f172a"/>' +
+      '<text x="' + (X(m.x) + (flip ? -5 : 5)) + '" y="' + (T + 5) + '" class="end"' + (flip ? ' text-anchor="end"' : "") + ">" + m.name + "</text>";
+  }
+  for (const s of o.lines) {
+    g += '<path d="M' + s.points.map((p) => X(p[0]) + " " + Y(p[1])).join("L") + '" fill="none" stroke="' + s.colour +
+      '" stroke-width="2" stroke-linejoin="round"' + (s.dash ? ' stroke-dasharray="5 4"' : "") + "/>";
+  }
+  (o.dots || []).forEach((d, i) => {                 // labels alternate above and below, so close points stay readable
+    g += '<circle cx="' + X(d.x) + '" cy="' + Y(d.y) + '" r="5" fill="' + d.colour + '" stroke="#fff" stroke-width="2"/>' +
+      '<text x="' + X(d.x) + '" y="' + (Y(d.y) + (i % 2 ? 20 : -10)) + '" text-anchor="middle" class="end halo">' + d.name + "</text>";
+  });
+  // End labels, pushed apart so that none overlap.
+  const lab = o.lines.filter((s) => s.name).map((s) => ({ s, y: Y(s.points[s.points.length - 1][1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < lab.length; i++) lab[i].y = Math.max(lab[i].y, lab[i - 1].y + 14);
+  for (const q of lab) {
+    const x = X(q.s.points[q.s.points.length - 1][0]);
+    g += '<text x="' + (x + 6) + '" y="' + (q.y + 4) + '" class="end"><tspan fill="' + q.s.colour + '">&#9632;</tspan> ' + q.s.name + "</text>";
+  }
+  box.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="' + o.label + '">' + g +
+    '<line class="cross" y1="' + T + '" y2="' + (H - BOT) + '" stroke="#94a3b8" visibility="hidden"/></svg><div class="tip" hidden></div>';
+  const svg = box.firstChild, tip = box.lastChild, cross = svg.querySelector(".cross");
+  const move = (ev) => {
+    const x = Math.round((ev.clientX - svg.getBoundingClientRect().left - L) / (W - L - RIGHT) * o.xMax);
+    const text = x >= 0 && x <= o.xMax ? o.tip(x) : null;
+    tip.hidden = !text;
+    cross.setAttribute("visibility", text ? "visible" : "hidden");
+    if (!text) return;
+    cross.setAttribute("x1", X(x)); cross.setAttribute("x2", X(x));
+    tip.innerHTML = text;
+    tip.style.left = Math.max(0, Math.min(W - 170, X(x) + (X(x) > W / 2 ? -180 : 12))) + "px";
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+}
+
+// ============================================================== LOOK
+const LOOK = { shown: Infinity, run: null, ticket: 0, memo: new Map() };
+el("selKind").innerHTML = ENGINE.KINDS.map((k) => '<option value="' + k.id + '">' + kindName(k) + "</option>").join("") +
+  '<option value="own">my own odds</option>';
+el("selKind").value = "splitR";
+el("ownBox").innerHTML = ENGINE.LABELS.map((l, i) => '<label><span class="k" id="lblOwn' + i + '"></span><input type="range" min="0" max="100" step="1" value="' +
+  [50, 30, 12, 8][i] + '" id="inOwn' + i + '" aria-label="odds of answer ' + l + '" /></label>').join("");
+
+function settings() {
+  const own = el("selKind").value === "own", max = Number(el("inMax").value), b = el("selBatch").value;
+  let odds = own ? [0, 1, 2, 3].map((i) => Number(el("inOwn" + i).value)) : ENGINE.SHAPES[KIND[el("selKind").value].shape];
+  if (odds.every((o) => o === 0)) odds = [1, 0, 0, 0];
+  const sure = Number(el("inSure").value) / 100, batch = b === "fit" ? "fit" : b === "all" ? max : Number(b);
+  return {
+    own, odds, max, sure, batch, right: own ? 0 : KIND[el("selKind").value].right,
+    seed: Math.max(1, Math.floor(Number(el("inSeed").value)) || 1), rule: el("selRule").value,
+    rules: { full: { max, free: false, sure: 0, batch: max }, free: { max, free: true, sure: 0, batch },
+             paper: { max, free: false, sure, batch }, both: { max, free: true, sure, batch } }
+  };
+}
+// The same loop as ENGINE.vote, but it writes down every round.
+function replay(answers, rule) {
+  const t = ENGINE.newTally(), rounds = [];
+  let used = 0;
+  do {
+    const size = ENGINE.nextBatch(rule, t.first, t.second, rule.max - used), from = used;
+    for (let i = 0; i < size; i++) ENGINE.addVote(t, answers[used++]);
+    rounds.push({ from, to: used, leader: t.leader, first: t.first, second: t.second, left: rule.max - used });
+  } while (!ENGINE.shouldStop(rule, t.first, t.second, rule.max - used));
+  return rounds;
+}
+const tile = (a, faded) => '<span class="chip' + (faded ? " off" : "") + '" style="background:' + HUE[a] + '">' + ENGINE.LABELS[a] + "</span>";
+
+function drawLook() {
+  const s = settings(), rule = s.rules[s.rule], th = s.sure.toFixed(2);
+  const answers = ENGINE.drawMany(s.odds, s.max, s.seed), rounds = replay(answers, rule), full = ENGINE.fullVote(answers);
+  const shown = Math.min(LOOK.shown, rounds.length), done = shown === rounds.length;
+  const now = shown ? rounds[shown - 1] : { to: 0, leader: null, first: 0, second: 0, left: s.max };
+  LOOK.run = { s, answers, rounds, shown };
+  el("lblMax").textContent = "BUDGET " + s.max;
+  el("lblSure").textContent = "THRESHOLD " + th;
+  el("selRule").options[2].textContent = "the " + th + " test passes";
+  el("ownBox").classList.toggle("hidden", !s.own);
+  if (s.own) for (let i = 0; i < 4; i++) el("lblOwn" + i).textContent = ENGINE.LABELS[i] + (i === 0 ? ", RIGHT: " : ": ") + s.odds[i];
+
+  // --- the tiles
+  let html = "";
+  rounds.slice(0, shown).forEach((r) => { html += '<span class="round">' + answers.slice(r.from, r.to).map((a) => tile(a)).join("") + "</span>"; });
+  if (done && now.left) html += '<span class="round rest">' + answers.slice(now.to).map((a) => tile(a, true)).join("") + "</span>";
+  if (!done) html += '<span class="round rest">' + answers.slice(now.to).map(() => '<span class="chip none"></span>').join("") + "</span>";
+  el("chips").innerHTML = html;
+
+  const total = s.odds.reduce((a, b) => a + b, 0);
+  el("oddsLine").innerHTML = "Odds of each answer: " + s.odds.map((o, i) => '<i class="dot" style="background:' + HUE[i] + '"></i>' + ENGINE.LABELS[i] + " " +
+    Number((100 * o / total).toFixed(1)) + "%").join(", ") + ". The right one is " + ENGINE.LABELS[s.right] + ", which no rule is told.";
+
+  // --- what happened
+  const why = now.left === 0 ? "the budget is spent" : rule.free && ENGINE.settled(now.first, now.second, now.left)
+    ? "the lead of " + (now.first - now.second) + " is larger than the " + now.left + " left"
+    : "confidence is " + ENGINE.confidence(now.first, now.second).toFixed(3);
+  el("stepNote").innerHTML = !shown ? "Nothing sent yet. The first round would be " + ENGINE.nextBatch(rule, 0, 0, s.max) + "."
+    : done ? "Stopped: " + why + "." : "Votes " + now.first + " to " + now.second + ", " + now.left + " left. Not enough to stop yet.";
+  el("btnStep").textContent = done ? "Step through it, round by round" : "Send the next round";
+  el("tUsed").textContent = now.to + " of " + s.max;
+  el("tUsedN").textContent = done ? (now.left ? now.left + " saved" : "nothing saved on this run") : "still going";
+  el("tRounds").textContent = shown;
+  el("tRoundsN").textContent = shown ? "of " + rounds.slice(0, shown).map((r) => r.to - r.from).join(", ") + (shown === 1 && now.to === 1 ? " sample" : " samples") : "";
+  const right = (a) => (a === s.right ? "the right answer" : "a wrong answer");
+  el("tAns").textContent = now.leader === null ? "—" : ENGINE.LABELS[now.leader];
+  el("tAnsN").textContent = now.leader === null ? "" : (done ? "" : "leading so far; ") + right(now.leader) + ", " + now.first + " to " + now.second;
+  el("tFull").textContent = done ? ENGINE.LABELS[full.answer] : "?";
+  el("tFullN").innerHTML = !done ? "shown when the vote stops" : full.answer === now.leader ? "same answer, " + full.first + " to " + full.second
+    : '<span class="warn">changed</span>: ' + right(full.answer) + ", " + full.first + " to " + full.second;
+
+  drawLookCharts();
+  averages(s);
+}
+function drawLookCharts() {
+  if (!LOOK.run) return;
+  const { s, answers, rounds, shown } = LOOK.run, upTo = shown === rounds.length ? s.max : shown ? rounds[shown - 1].to : 0;
+  const t = ENGINE.newTally(), lead = [[0, 0]], left = [[0, s.max]], sure = [], state = [null];
+  let settledAt = 0, sureAt = 0;
+  for (let n = 1; n <= upTo; n++) {
+    ENGINE.addVote(t, answers[n - 1]);
+    const c = ENGINE.confidence(t.first, t.second);
+    lead.push([n, t.first - t.second]); left.push([n, s.max - n]); sure.push([n, c]);
+    state.push({ first: t.first, second: t.second, leader: ENGINE.LABELS[t.leader], c });
+    if (!settledAt && ENGINE.settled(t.first, t.second, s.max - n)) settledAt = n;
+    if (!sureAt && c >= s.sure) sureAt = n;
+  }
+  const tip = (n) => state[n] ? "<b>after " + n + "</b><div>" + state[n].leader + " leads " + state[n].first + " to " + state[n].second + "</div><div>lead " +
+    (state[n].first - state[n].second) + ", left " + (s.max - n) + "</div><div>confidence " + state[n].c.toFixed(3) + "</div>" : null;
+  const step = s.max <= 10 ? 2 : s.max <= 20 ? 5 : 10, ticks = [];
+  for (let v = 0; v <= s.max; v += step) ticks.push(v);
+  plot("chLead", { xMax: s.max, xTitle: "samples seen", lo: 0, hi: s.max, ticks, fmt: String, tip,
+    label: "The lead and the number of samples left, after each sample.",
+    lines: [{ name: "lead", colour: "#257de0", points: lead }, { name: "left", colour: "#64748b", dash: true, points: left }],
+    marks: settledAt ? [{ x: settledAt, name: "settled at " + settledAt }] : [] });
+  plot("chSure", { xMax: s.max, xTitle: "samples seen", lo: 0.5, hi: 1.05, ticks: [0.5, 0.6, 0.7, 0.8, 0.9, 1], fmt: (v) => v.toFixed(1), tip,
+    label: "Confidence that the leader is ahead of the runner-up, after each sample.", level: s.sure, levelName: "stop, " + s.sure.toFixed(2),
+    lines: sure.length ? [{ colour: "#f47230", points: sure }] : [], marks: sureAt ? [{ x: sureAt, name: "passes at " + sureAt }] : [] });
+}
+
+// The exact table under the demo. Each row is a walk over every outcome, so it
+// is worked out in slices, and dropped if the settings change meanwhile.
+async function averages(s) {
+  const mine = ++LOOK.ticket, wanted = () => mine === LOOK.ticket;
+  const key = (r) => JSON.stringify([s.odds, s.rules[r]]), names = ["full", "free", "paper", "both"];
+  const label = { full: "never, spend it all", free: "the vote is settled", paper: "the " + s.sure.toFixed(2) + " test passes", both: "either test passes" };
+  const show = () => {
+    table("tLook", ["stop when", "samples, average", "saved", "rounds, average", "answer differs from the full vote", "right answer returned"], names.map((r) => {
+      const x = LOOK.memo.get(key(r)), wait = "&hellip;";
+      return { cls: r === s.rule ? "here" : "", cells: x ? [label[r], num(x.samples), pct(1 - x.samples / s.max, 1), num(x.rounds),
+        r === "full" ? "&mdash;" : pct(x.changed), pct(x.early[s.right])] : [label[r], wait, wait, wait, wait, wait] };
+    }));
+    const all = names.map((r) => LOOK.memo.get(key(r)));
+    el("lookNote").innerHTML = all.every(Boolean) ? "Answer " + ENGINE.LABELS[s.right] + " is the right one here, and no rule is told that. &ldquo;Either test&rdquo; always returns the same answer as the " +
+      s.sure.toFixed(2) + " test alone, and never later." : "Adding up every outcome&hellip;";
+  };
+  show();
+  await new Promise((r) => setTimeout(r, 120));          // let a slider settle first
+  for (const r of ["both", "free", "paper", "full"]) {
+    if (!wanted()) return;
+    if (LOOK.memo.has(key(r))) continue;
+    const x = await inSlices(ENGINE.walk(s.odds, s.rules[r]), wanted);
+    if (!x) return;
+    LOOK.memo.set(key(r), x);
+    show();
+  }
+  show();
+}
+const again = () => { LOOK.shown = Infinity; drawLook(); };
+for (const id of ["selKind", "selRule", "selBatch", "inMax", "inSure", "inSeed", "inOwn0", "inOwn1", "inOwn2", "inOwn3"]) el(id).addEventListener("input", again);
+el("btnNew").addEventListener("click", () => { el("inSeed").value = settings().seed + 1; again(); });
+el("btnRun").addEventListener("click", again);
+el("btnStep").addEventListener("click", () => {
+  LOOK.shown = LOOK.run.shown === LOOK.run.rounds.length ? 0 : LOOK.run.shown + 1;
+  drawLook();
+});
+el("btnFlip").addEventListener("click", () => {
+  const s = settings(), rule = s.rules[s.rule];
+  for (let i = 1; i <= 4000; i++) {
+    const a = ENGINE.drawMany(s.odds, s.max, s.seed + i);
+    if (ENGINE.vote(a, rule).answer !== ENGINE.fullVote(a).answer) { el("inSeed").value = s.seed + i; again(); return; }
+  }
+  el("stepNote").textContent = "None in the next 4,000 seeds with these settings.";
+});
+</script>
+
+<script>
+// ======================================================== UNDERSTAND
+table("tPaper", ["model", "accuracy, fixed vote", "accuracy, adaptive", "samples, fixed", "samples, adaptive"], [
+  { cells: ["GPT-3.5-Turbo", "76.4%", "76.2%", "40", "10.0"] },
+  { cells: ["Vicuna-13B", "54.0%", "54.1%", "40", "21.7"] },
+  { cells: ["Code-davinci-002", "69.7%", "69.8%", "104.1", "49.4"] }
+]);
+
+table("tOdds", ["question", "odds of A / B / C / D", "right answer", "one sample is right", "share of the mix"], ENGINE.KINDS.map((k) => ({
+  cells: [kindName(k), ENGINE.SHAPES[k.shape].map((o) => o + "%").join(" / "), ENGINE.LABELS[k.right], ENGINE.SHAPES[k.shape][k.right] + "%", k.weight + " of 100"] })));
+el("oddsNote").innerHTML = "One sample is right " + pct(mix((k) => ENGINE.SHAPES[k.shape][k.right] / 100), 1) + " of the time over the mix. A full vote of 40 is right " +
+  pct(mix((k) => R.fixed[39][k.shape][k.right])) + " of the time, and that is what every early stop is measured against.";
+
+{
+  const rows = [[2, 0], [3, 0], [2, 1], [2, 2], [3, 1], [2, 1, 1]].map((v) => {
+    const n = v.reduce((a, b) => a + b, 0), left = 5 - n, first = v[0], second = v[1] || 0, stop = ENGINE.settled(first, second, left);
+    return { cls: stop ? "here" : "", cells: [v.join(" &ndash; "), first - second, left, stop ? "yes, stop at " + n : "no"] };
+  });
+  table("tFree", ["votes so far, budget 5", "lead", "samples left", "settled?"], rows);
+  el("freeNote").innerHTML = "The lead must be <b>larger</b> than what is left. If they are equal, the vote can still end in a tie, and then the answer " +
+    "would depend on how you break ties. The self-check runs all " + commas([1, 2, 3, 4, 5, 6, 7].reduce((a, n) => a + 4 ** n, 0)) +
+    " possible four-answer votes with budgets of 1 to 7. The early answer matches the full vote in every one, whichever way ties are broken, and the stop never " +
+    "comes later than it has to.";
+}
+
+{
+  const pairs = [[2, 0], [3, 0], [4, 0], [5, 1], [6, 1], [7, 2], [8, 2], [9, 3], [20, 10], [20, 11]];
+  table("tConf", ["votes, first to second", "confidence", "stop at 0.95?"], pairs.map(([a, b]) => {
+    const c = ENGINE.confidence(a, b);
+    return { cls: c >= 0.95 ? "here" : "", cells: [a + " to " + b, c.toFixed(4), c >= 0.95 ? "yes" : "no"] };
+  }));
+  const need = (b) => { let a = b; while (ENGINE.confidence(a, b) < 0.95) a += 1; return a; };
+  table("tNeed", ["votes for second place", "votes the leader needs", "lead"], [0, 1, 2, 3, 4, 5, 6, 8, 10, 14].map((b) => ({ cells: [b, need(b), need(b) - b] })));
+}
+
+{
+  const m = (b, r, i) => mix((k) => b[r][k.shape][i]);
+  table("tBudget", ["budget", "free test: clear", "split", "close", "free test, mix", "paper&rsquo;s test, mix", "both, mix", "changed by the paper&rsquo;s test"],
+    R.budget.map((b) => ({ cls: b.max === 40 ? "here" : "", cells: [b.max, num(b.free.clear[0]), num(b.free.split[0]), num(b.free.close[0]),
+      num(m(b, "free", 0)), num(m(b, "paper", 0)), num(m(b, "both", 0)), pct(m(b, "both", 1))] })));
+  const five = R.budget.find((b) => b.max === 5), forty = R.budget.find((b) => b.max === 40);
+  el("budgetNote").innerHTML = "Average samples, sent one at a time. With a budget of 5 the free test pays for <b>" + num(m(five, "free", 0)) + "</b> and the paper&rsquo;s test for " +
+    num(m(five, "paper", 0)) + ". With 40 it is " + num(m(forty, "free", 0)) + " against " + num(m(forty, "paper", 0)) + ", or <b>" + num(m(forty, "both", 0)) +
+    "</b> with both on. The free test changes nothing at any budget. At a budget of 8, four matching answers are enough for the paper&rsquo;s test and not for the free one. " +
+    "Adding the free test to the paper&rsquo;s never changes its answer, so the last column holds for &ldquo;both&rdquo; as well.";
+}
+
+// Split the changed answers by what the change did to the score.
+function flips(k) {
+  const J = R.cost[k.shape].joint, t = k.right, out = { lost: 0, gained: 0, other: 0, full: 0, early: 0, samples: R.cost[k.shape].samples };
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {          // returned i, full vote says j
+    if (j === t) out.full += J[i][j];
+    if (i === t) out.early += J[i][j];
+    if (i !== j) out[j === t ? "lost" : i === t ? "gained" : "other"] += J[i][j];
+  }
+  out.changed = out.lost + out.gained + out.other;
+  return out;
+}
+const COST = Object.fromEntries(ENGINE.KINDS.map((k) => [k.id, flips(k)]));
+const cost = (f) => mix((k) => COST[k.id][f]);
+{
+  const row = (name, x, cls) => ({ cls, cells: [name, num(x.samples), pct(x.changed), pct(x.lost), pct(x.gained), pct(x.full), pct(x.early), pts(x.early - x.full)] });
+  const all = {};
+  for (const f of ["samples", "changed", "lost", "gained", "full", "early"]) all[f] = cost(f);
+  table("tCost", ["question", "samples of 40", "answer changed", "right to wrong", "wrong to right", "accuracy, full vote", "accuracy, stopped early", "points"],
+    ENGINE.KINDS.map((k) => row(kindName(k), COST[k.id])).concat([row("the mix of 100", all, "here")]));
+  el("costNote").innerHTML = "Over the mix, stopping early saves <b>" + pct(1 - all.samples / 40, 0) + "</b> of the samples. It changes <b>" + pct(all.changed) +
+    "</b> of the answers: " + pct(all.lost) + " from right to wrong, " + pct(all.gained) + " from wrong to right, and the rest from one wrong answer to another. Accuracy moves by " +
+    pts(all.early - all.full) + " points, so about " + Math.round(all.changed / (all.full - all.early)) + " answers change for each one the score shows. " +
+    "The two rows of each shape have the same samples and the same changes, because the rules cannot tell them apart.";
+}
+
+{
+  const wrong = ENGINE.KINDS.filter((k) => k.right === 1);
+  table("tWrong", ["question", "right after 1 sample", "full vote of 5", "full vote of 40", "both tests, budget 40", "samples used", "same shape, favourite right"],
+    wrong.map((k) => ({ cells: [kindName(k), pct(R.fixed[0][k.shape][1]), pct(R.fixed[4][k.shape][1]), pct(R.fixed[39][k.shape][1]), pct(COST[k.id].early),
+      num(COST[k.id].samples), num(R.cost[k.shape].samples)] })));
+  el("wrongNote").innerHTML = "On a split question whose favourite is wrong, accuracy falls from " + pct(R.fixed[0].split[1], 0) + " with one sample to " + pct(R.fixed[39].split[1]) +
+    " with forty. A close question gains a little from a vote of five first, because the vote weeds out the rare answers, and then loses it again. No stopping rule repairs that. It needs a better prompt, a different model, or a check that does not come from the same samples.";
+}
+
+{
+  const wrongShare = (y) => y.ahead[1] / (y.ahead[0] + y.ahead[1]);
+  table("tYesNo", ["true split, yes/no question", "samples of 40", "stopped early", "early stops backing the less common answer", "full vote backs it"], R.yesno.map((y) => ({
+    cls: wrongShare(y) > 0.05 ? "here" : "",
+    cells: [y.p + " / " + (100 - y.p), num(y.samples), pct(y.ahead[0] + y.ahead[1], 1), pct(wrongShare(y), 1), pct(y.full[1], 1)] })));
+  const at = (p) => pct(wrongShare(R.yesno.find((q) => q.p === p)), 1);
+  el("yesnoNote").innerHTML = "The paper&rsquo;s test alone, threshold 0.95, one sample at a time. Shaded rows are above 5%. At 60 / 40 it is " + at(60) + " of the early stops, at 55 / 45 it is " +
+    at(55) + ", and at 52 / 48 it is " + at(52) + ". Close questions are hard for the full vote as well, as the last column shows.";
+  table("tCalib", ["budget", "threshold 0.80", "0.90", "0.95", "0.99"], R.calib.map((c) => ({ cells: [c.max].concat(c.at.map((a) => pct(a[2], 1))) })));
+  el("calibNote").innerHTML = "Share of early stops that back the less common answer, when the true split of each question is drawn evenly from 0 to 1. With a budget of 40 and a threshold of 0.95 it is " +
+    pct(R.calib[2].at[2][2], 1) + ", inside the promised 5%. I checked this for yes/no questions only.";
+}
+
+const CURVE = R.fixed.map((f) => [f.max, mix((k) => f[k.shape][k.right])]);
+const SURE = R.sure.map((s) => ({ sure: s.sure, samples: mix((k) => s[k.shape][0]), changed: mix((k) => s[k.shape][1]), acc: mix((k) => s[k.shape][2 + k.right]) }));
+{
+  const between = (x) => { const a = Math.floor(x), f = x - a; return CURVE[a - 1][1] * (1 - f) + CURVE[Math.min(39, a)][1] * f; };
+  const match = (acc) => (CURVE.find((c) => c[1] >= acc - 1e-7) || [40])[0];
+  table("tSure", ["threshold", "samples of 40", "saved", "answer changed", "accuracy", "a fixed vote at the same cost", "points ahead", "fixed vote needed to match"], SURE.map((s) => ({
+    cls: s.sure === 0.95 ? "here" : "", cells: [s.sure, num(s.samples), pct(1 - s.samples / 40, 0), pct(s.changed), pct(s.acc), pct(between(s.samples)), pts(s.acc - between(s.samples)),
+      match(s.acc) + " samples"] })));
+  const mid = SURE[2];
+  el("sureNote").innerHTML = "Averages over the mix, with both tests on. At 0.95 the rule pays for " + num(mid.samples) + " samples and is right " + pct(mid.acc) + " of the time. A fixed vote needs <b>" +
+    match(mid.acc) + "</b> samples to do as well. A fixed vote cannot take a fraction of a sample, so the same-cost column is read off a straight line between " +
+    "the two nearest budgets.";
+}
+function curveChart() {
+  plot("chCurve", { height: 270, right: 92, xMax: 40, xTitle: "samples paid for, on average", lo: 0.6, hi: 0.78, ticks: [0.6, 0.65, 0.7, 0.75], fmt: (v) => Math.round(100 * v) + "%",
+    label: "Accuracy over the mix against samples paid for: fixed votes as a curve, early stopping as labelled points above it.",
+    lines: [{ name: "fixed vote", colour: "#64748b", dash: true, points: CURVE }],
+    dots: SURE.map((s) => ({ x: s.samples, y: s.acc, name: String(s.sure), colour: "#257de0" })),
+    tip: (x) => {
+      if (!x) return null;
+      const near = SURE.filter((s) => Math.abs(s.samples - x) < 1.6);
+      return "<b>" + x + " sample" + (x === 1 ? "" : "s") + "</b><div>fixed vote " + pct(CURVE[x - 1][1]) + "</div>" +
+        near.map((s) => "<div>threshold " + s.sure + ": " + pct(s.acc) + " for " + num(s.samples) + "</div>").join("");
+    } });
+}
+
+{
+  const name = (b, N) => b === "fit" ? "as many as cannot be wasted" : b === N ? "all " + N + " at once" : b + " at a time";
+  const m = (row, i) => mix((k) => row[k.shape][i]);
+  const rows = (N, rules) => R.rounds[N][rules[0]].map((r, i) => ({ cls: r.batch === "fit" ? "here" : "", cells: [name(r.batch, N)].concat(...rules.map((q) => {
+    const x = R.rounds[N][q][i];
+    return q === "free" ? [num(m(x, 0)), num(m(x, 1))] : [num(m(x, 0)), num(m(x, 1)), pct(m(x, 2))];
+  })) }));
+  table("tRounds40", ["round size, budget 40", "free test: samples", "rounds", "both tests: samples", "rounds", "answer changed"], rows(40, ["free", "both"]));
+  table("tRounds5", ["round size, budget 5", "free test: samples", "rounds"], rows(5, ["free"]));
+  const at = (N, q, b) => R.rounds[N][q].find((r) => r.batch === b);
+  const f = at(40, "free", "fit"), f1 = at(40, "free", 1), f4 = at(40, "free", 4), b = at(40, "both", "fit"), b4 = at(40, "both", 4);
+  el("roundsNote").innerHTML = "Averages over the mix. For the free test, the cannot-be-wasted size pays for the same " + num(m(f, 0)) + " samples as going one at a time, in <b>" + num(m(f, 1)) +
+    "</b> rounds instead of " + num(m(f1, 1)) + ". It also beats rounds of four on both counts (" + num(m(f4, 0)) + " samples, " + num(m(f4, 1)) + " rounds). With both tests on it takes " + num(m(b, 1)) +
+    " rounds, the same as rounds of four to one decimal, and pays for " + num(m(b4, 0) - m(b, 0)) + " fewer samples. Bigger fixed rounds change fewer answers, because they check less often.";
+  const g = at(5, "free", "fit"), g4 = at(5, "free", 4);
+  el("rounds5Note").innerHTML = "With a budget of 5, send three. If they agree you are finished. Otherwise send only what is still needed. On average that is " + num(m(g, 0)) + " samples in " + num(m(g, 1)) +
+    " rounds. Rounds of four wait less (" + num(m(g4, 1)) + ") and pay for " + num(m(g4, 0)) + ".";
+}
+function redraw() { drawLookCharts(); curveChart(); }
+let resizeTimer = 0;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(redraw, 120); });
+</script>
+
+<script>
+// ============================================================= BUILD
+// The code boxes print the functions this page is running, with the outer
+// indentation removed. Nothing is retyped.
+const src = (f) => String(f).replace(/\n {2}/g, "\n");
+const show = (id, ...parts) => { el(id).textContent = parts.join("\n\n"); };
+const EXAMPLE = "A shop sells pens in boxes of 12. Riya buys 5 boxes and gives away 17 pens. How many pens does she have left?";
+const KNOWN = "const known = [];                            // each pair is worked out once";
+show("code1", ENGINE.buildPrompt(EXAMPLE));
+show("code2", src(ENGINE.readAnswer));
+show("code3", src(ENGINE.newTally), src(ENGINE.addVote));
+show("code4", src(ENGINE.settled), KNOWN + "\n" + src(ENGINE.confidence), src(ENGINE.shouldStop));
+show("code5", src(ENGINE.fitBatch), src(ENGINE.nextBatch));
+show("code6",
+  "// Majority vote that stops when the result is settled. Works with any chat API.\n" +
+  "//\n" +
+  "//   const ask = async (prompt) => { ... };   // yours: send one prompt, return the reply as text\n" +
+  "//   const rule = { max: 5, free: true, sure: 0, batch: \"fit\" };\n" +
+  "//   const out = await askUntilSettled(ask, \"your question\", rule);\n" +
+  "//   // { answer, votes, used, rounds, unreadable }\n" +
+  "//\n" +
+  "// Use a temperature above 0 inside ask, or the samples will hardly differ.\n" +
+  "// With a budget of 8 or more, sure: 0.95 also stops when the lead is convincing.\n" +
+  "// Put your own retries inside ask: one rejected call rejects the whole vote.",
+  src(ENGINE.buildPrompt), src(ENGINE.readAnswer), src(ENGINE.newTally), src(ENGINE.addVote), src(ENGINE.settled),
+  KNOWN + "\n" + src(ENGINE.confidence), src(ENGINE.shouldStop), src(ENGINE.fitBatch), src(ENGINE.nextBatch), src(ENGINE.askUntilSettled));
+show("code7", src(ENGINE.walk));
+show("code8", src(ENGINE.vote), src(ENGINE.simulate));
+
+const READS = [["60 - 17 = 43.\nANSWER: 43", "43"], ["**ANSWER: 1,200**", "1200"], ["ANSWER: $42.00.", "42"], ["ANSWER: Yes.", "yes"],
+  ["ANSWER: 7\nWait, I missed one.\nANSWER: 8", "8"], ["The answer is 43.", null]];
+table("tRead", ["the reply ends with", "the vote it casts"], READS.map(([t]) => ({ cells: ["<code>" + t.replace(/\n/g, " &#8629; ") + "</code>", ENGINE.readAnswer(t) === null ? "none" : ENGINE.readAnswer(t)] })));
+
+{
+  const T = R.trials.at, C = (s) => R.rounds[40].both.find((r) => r.batch === "fit")[s];
+  table("tTrials", ["shape", "samples, 20,000 trials", "samples, exact", "rounds, trials", "rounds, exact", "changed, trials", "changed, exact"], SHAPE_IDS.map((s) => ({
+    cells: [s, num(T[s].samples, 2), num(C(s)[0], 2), num(T[s].rounds, 2), num(C(s)[1], 2), pct(T[s].changed), pct(C(s)[2])] })));
+  el("trialsNote").textContent = "Seed " + R.trials.seed + ". My verifier requires each trial average to be within five standard errors of the exact value.";
+}
+
+document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+  const box = el(b.dataset.copy), old = b.dataset.name || (b.dataset.name = b.textContent);
+  try { await navigator.clipboard.writeText(box.textContent); b.textContent = "Copied"; } catch (e) {
+    getSelection().selectAllChildren(box); b.textContent = "Selected, now press copy";
+  }
+  setTimeout(() => { b.textContent = old; }, 1600);
+}));
+
+// ======================================================== SELF-CHECK
+function* votes(options, n) {                       // every possible vote of n samples
+  const v = new Array(n).fill(0);
+  for (;;) {
+    yield v;
+    let i = n - 1;
+    while (i >= 0 && v[i] === options - 1) v[i--] = 0;
+    if (i < 0) return;
+    v[i] += 1;
+  }
+}
+function count(v, upTo) { const c = [0, 0, 0, 0]; for (let i = 0; i < upTo; i++) c[v[i]] += 1; return c; }
+// Another way to break a tie: of the tied answers, the one seen last wins.
+function lastSeenWins(v) {
+  const c = count(v, v.length), top = Math.max(...c);
+  for (let i = v.length - 1; ; i--) if (c[v[i]] === top) return v[i];
+}
+// Could the leader after n samples still be caught, if the rest all went to one rival?
+function catchable(v, n, N) {
+  const c = count(v, n), lead = c.indexOf(Math.max(...c));
+  return c.some((x, a) => a !== lead && x + (N - n) >= c[lead]);
+}
+const close = (a, b, eps) => Math.abs(a - b) <= eps;
+const FREE = { free: true, sure: 0, batch: 1 }, PAPER = { free: false, sure: 0.95, batch: 1 }, BOTH = { free: true, sure: 0.95, batch: 1 };
+
+async function selfCheck() {
+  const out = [], E = ENGINE; let n = 0, bad = 0;
+  const pause = () => new Promise((r) => setTimeout(r, 0));
+  const t = (label, cond, detail = "") => {
+    n += 1;
+    if (!cond) { bad += 1; console.error("ASSERT FAIL: " + label); }
+    out.push('<div><span class="' + (cond ? "ok" : "warn") + '">' + (cond ? "PASS" : "FAIL") +
+      '</span><span>' + label + '</span><span class="m">' + detail + "</span></div>");
+  };
+
+  // --- the paper's test
+  t("four to nil gives 31/32 and three to nil gives 15/16", E.confidence(4, 0) === 31 / 32 && E.confidence(3, 0) === 15 / 16, "so four matching answers are the least that can pass 0.95");
+  {
+    let worst = 0, sym = 0;
+    const area = (a, b, lo, hi) => {                  // Simpson's rule
+      const k = 2000, h = (hi - lo) / k, f = (x) => x ** a * (1 - x) ** b; let s = f(lo) + f(hi);
+      for (let i = 1; i < k; i++) s += f(lo + i * h) * (i % 2 ? 4 : 2);
+      return s * h / 3;
+    };
+    for (let a = 0; a <= 12; a++) for (let b = 0; b <= a; b++) {
+      worst = Math.max(worst, Math.abs(E.confidence(a, b) - area(a, b, 0.5, 1) / area(a, b, 0, 1)));
+      sym = Math.max(sym, Math.abs(E.confidence(a, b) + E.confidence(b, a) - 1));
+    }
+    t("the sum of binomials equals the paper's integral for all 91 pairs up to 12 votes", worst < 1e-9, "largest gap " + worst.toExponential(1) + ", integral by Simpson's rule");
+    t("confidence in one side and in the other add up to 1", sym < 1e-12);
+  }
+  await pause();
+
+  // --- every possible vote
+  let same = 0, tied = 0, tight = 0, total = 0;
+  for (let N = 1; N <= 7; N++) {
+    for (const v of votes(4, N)) {
+      const x = E.vote(v, { max: N, ...FREE });
+      total += 1;
+      if (x.answer === E.fullVote(v).answer) same += 1;
+      if (x.used === N || x.answer === lastSeenWins(v)) tied += 1;
+      if (x.used === 1 || catchable(v, x.used - 1, N)) tight += 1;
+    }
+    await pause();
+  }
+  t("free test: same answer as the full vote in all " + commas(total) + " votes with budgets 1 to 7", same === total, "four possible answers, every order");
+  t("free test: every early stop also holds when ties go to the answer seen last", tied === total, "it stops only when a tie is no longer possible");
+  t("free test: one sample before each stop, the leader could still be caught", tight === total, "so it never stops later than it has to");
+  {
+    let ok = 0, all = 0;
+    for (const v of votes(3, 9)) {
+      const a = E.vote(v, { max: 9, ...PAPER }), b = E.vote(v, { max: 9, ...BOTH });
+      all += 1;
+      if (a.answer === b.answer && b.used <= a.used) ok += 1;
+    }
+    t("both tests together return the paper's answer, never later, in all " + commas(all) + " three-answer votes of 9", ok === all);
+  }
+  await pause();
+  {
+    let ok = 0, all = 0;
+    for (const v of votes(3, 8)) for (const r of [FREE, PAPER, BOTH]) {
+      const a = E.vote(v, { max: 8, ...r }), b = E.vote(v, { max: 8, ...r, batch: "fit" });
+      all += 1;
+      if (a.answer === b.answer && a.used === b.used && b.rounds <= a.rounds) ok += 1;
+    }
+    t("the cannot-be-wasted round size pays for no extra sample in " + commas(all) + " votes of 8", ok === all, "three-answer votes, under each rule");
+  }
+  {
+    let first = 0;
+    for (let N = 1; N <= 7; N++) for (let k = 1; k < N; k++) for (let a = 1; a <= k; a++) for (let b = 0; b <= a && a + b <= k; b++)
+      if (E.confidence(a, b) >= 0.95 && !E.settled(a, b, N - k)) first += 1;
+    t("budgets up to 7: no score passes 0.95 before the vote is settled", first === 0);
+    t("budget 8: four matching answers pass 0.95 before the vote is settled", E.confidence(4, 0) >= 0.95 && !E.settled(4, 0, 4));
+  }
+  await pause();
+
+  // --- the exact walk
+  {
+    const N = 6, odds = E.SHAPES.close, rule = { max: N, free: true, sure: 0.8, batch: 1 }; let used = 0, diff = 0;
+    for (const v of votes(4, N)) {
+      const p = v.reduce((s, a) => s * odds[a] / 100, 1), x = E.vote(v, rule);
+      used += p * x.used; if (x.answer !== E.fullVote(v).answer) diff += p;
+    }
+    const x = E.exact(odds, rule);
+    t("the walk agrees with adding up all 4,096 votes of 6", close(x.samples, used, 1e-12) && close(x.changed, diff, 1e-12), num(used, 6) + " samples, " + pct(diff, 4) + " changed, at threshold 0.8");
+    t("its probabilities add up to 1", close(x.early.reduce((a, b) => a + b, 0), 1, 1e-12) && close(x.used.reduce((a, b) => a + b, 0), 1, 1e-12));
+  }
+  {
+    let worst = 0, cells = 0;
+    for (const b of R.budget.filter((q) => q.max <= 15)) for (const [r, rule] of [["free", FREE], ["paper", PAPER], ["both", BOTH]]) for (const s of SHAPE_IDS) {
+      const x = await inSlices(E.walk(E.SHAPES[s], { max: b.max, ...rule }));
+      worst = Math.max(worst, Math.abs(x.samples - b[r][s][0]), Math.abs(x.changed - b[r][s][1])); cells += 2;
+    }
+    t("the budget table, recomputed for budgets up to 15, matches the recording", worst < 2e-9, cells + " numbers");
+  }
+  {
+    const x = await inSlices(E.walk(E.SHAPES.close, { max: 40, ...BOTH }));
+    let worst = Math.abs(x.samples - R.cost.close.samples);
+    x.joint.forEach((row, i) => row.forEach((m, j) => { worst = Math.max(worst, Math.abs(m - R.cost.close.joint[i][j])); }));
+    t("close questions on a budget of 40, recomputed, match the recording", worst < 2e-9, num(x.samples, 3) + " samples, " + pct(x.changed, 3) + " changed");
+  }
+  t("both rows of a shape use the same number of samples", SHAPE_IDS.every((s) => COST[s + "R"].samples === COST[s + "W"].samples), "nothing in the rules reads the answer key");
+  t("the free test never changes an answer in the recorded tables", R.budget.every((b) => SHAPE_IDS.every((s) => b.free[s][1] < 1e-9)) && [5, 40].every((N) => R.rounds[N].free.every((r) => SHAPE_IDS.every((s) => r[s][2] < 1e-9))));
+
+  // --- the dice
+  {
+    const runs = 4000, rule = { max: 15, ...BOTH }, s = E.simulate(E.SHAPES.split, rule, runs, 7), x = E.exact(E.SHAPES.split, rule);
+    const cap = 5 * Math.sqrt((x.used.reduce((a, p, i) => a + p * i * i, 0) - x.samples ** 2) / runs);
+    t(commas(runs) + " fresh seeded votes land within five standard errors of the exact average", Math.abs(s.samples - x.samples) < cap,
+      num(s.samples, 3) + " against " + num(x.samples, 3) + " samples on a budget of 15, allowed gap " + num(cap, 3));
+    const d = E.drawMany(E.SHAPES.split, 20000, 11), share = [0, 1, 2, 3].map((a) => d.filter((q) => q === a).length / d.length);
+    t("20,000 draws match the stated odds to within 1.5 points", share.every((q, i) => Math.abs(q - E.SHAPES.split[i] / 100) < 0.015), share.map((q) => pct(q, 1)).join(" / "));
+  }
+  await pause();
+  {
+    const c = E.calibration(20, 0.95), r = R.calib[1].at[2];
+    t("threshold 0.95 keeps its 5% promise on average, for evenly spread yes/no questions", c.rate < 0.05 && close(c.rate, r[2], 2e-9), pct(c.rate) + " at a budget of 20");
+  }
+
+  // --- the code you can copy
+  t("replies are read as the table in Build says", READS.every(([a, b]) => E.readAnswer(a) === b), READS.length + " cases");
+  {
+    let ok = 0; const cases = 60, copied = new Function(el("code6").textContent + "\nreturn askUntilSettled;")();
+    for (let seed = 1; seed <= cases; seed++) {
+      const small = seed % 2 === 1, rule = { max: small ? 5 : 20, free: true, sure: small ? 0 : 0.95, batch: "fit" }, a = E.drawMany(E.SHAPES[SHAPE_IDS[seed % 3]], rule.max, seed);
+      let i = 0;
+      const got = await copied(async () => "Working it out.\nANSWER: " + E.LABELS[a[i++]], EXAMPLE, rule), want = E.vote(a, rule);
+      if (got.answer === E.LABELS[want.answer].toLowerCase() && got.used === want.used && got.rounds === want.rounds && i === want.used) ok += 1;
+    }
+    t("the copyable loop, run from its own text, agrees with the engine on " + cases + " votes", ok === cases);
+    let i = 0; const replies = ["ANSWER: 43", "I am not sure.", "ANSWER: 43", "ANSWER: 43", "ANSWER: 43"];
+    const got = await copied(async () => replies[i++], EXAMPLE, { max: 5, free: true, sure: 0, batch: "fit" });
+    t("a reply with no answer is paid for and does not vote", got.answer === "43" && got.votes === 3 && got.used === 4 && got.unreadable === 1, got.used + " samples paid for, " + got.votes + " votes");
+  }
+  t("the mix adds up to 100 questions", E.KINDS.reduce((a, k) => a + k.weight, 0) === 100);
+  {
+    const f = mix((k) => R.budget.find((b) => b.max === 40).free[k.shape][0]);
+    t("the headline matches the tables", el("h1a").textContent === num(f) && el("h1b").textContent === num(cost("samples")) && el("h1c").textContent === pct(cost("changed")),
+      num(f, 3) + ", " + num(cost("samples"), 3) + ", " + pct(cost("changed"), 3));
+  }
+  el("selftest").innerHTML =
+    '<p class="note" style="margin:0 0 8px"><b class="' + (bad ? "warn" : "ok") + '">' +
+    (bad ? n + " checks, " + bad + " FAILED" : n + " checks, all passing") + "</b></p>\n" + out.join("\n");
+}
+
+drawLook();
+curveChart();
+selfCheck();
+</script>
+</body>
+</html>
