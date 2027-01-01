@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PromptFromZero &middot; Day 86 &mdash; Pairwise Ranking: 9,900 prompts for a score of 93.2, or 642 for 92.0</title>
+<style>
+  :root { --ink:#0f172a; --sub:#475569; --line:#e2e8f0; --bg:#f8fafc; --accent:#b45309; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"Inter",system-ui,sans-serif; margin:0; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1152px; margin:0 auto; padding:16px; }
+  @media (min-width:768px){ .wrap { padding:24px; } }
+  header { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; }
+  .kicker { font-size:12px; font-weight:800; letter-spacing:.16em; color:var(--accent); margin:0 0 8px; }
+  h1 { font-size:19px; line-height:1.5; font-weight:900; margin:0 0 12px; }
+  @media (min-width:768px){ h1 { font-size:22px; } }
+  h2 { font-size:24px; font-weight:900; margin:0 0 8px; }
+  h3 { font-size:19px; font-weight:800; margin:20px 0 6px; }
+  p { line-height:1.6; margin:0 0 12px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+  .tabs button { font:inherit; font-size:14px; font-weight:600; padding:8px 20px; border:0; border-radius:8px; background:#f1f5f9; cursor:pointer; }
+  .tabs button.tab-active { background:#0f172a; color:#fff; }
+  .hidden { display:none; }
+  .card { background:#fff; border-radius:16px; box-shadow:0 1px 3px rgba(15,23,42,.12); padding:20px; min-width:0; }
+  .stack > * + * { margin-top:20px; }
+  .grid2 { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width:900px){ .grid2 { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .lbl { font-size:12px; font-weight:800; letter-spacing:.1em; color:#64748b; margin:0 0 8px; }
+  .big { font-size:24px; font-weight:900; font-variant-numeric:tabular-nums; margin:0; }
+  .note { font-size:12.5px; color:#475569; margin:8px 0 0; line-height:1.55; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; font-size:11.5px; overflow-x:auto; line-height:1.35; margin:0; white-space:pre; }
+  code { background:#f1f5f9; padding:1px 4px; border-radius:4px; font-size:.92em; }
+  .tblwrap { overflow-x:auto; }
+  table.num { border-collapse:collapse; width:100%; min-width:560px; }
+  table.num td, table.num th { padding:4px 9px; font-variant-numeric:tabular-nums; }
+  table.num th { font-size:11px; letter-spacing:.05em; color:#64748b; text-align:right; font-weight:700; }
+  table.num th:first-child, table.num td:first-child { text-align:left; }
+  table.num td { text-align:right; font-size:12.5px; border-top:1px solid var(--line); }
+  table.num td.txt { text-align:left; }
+  tr.here td { background:#f0fdfa; font-weight:700; }
+  tr.dim td { color:#94a3b8; }
+  .pill { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:800; }
+  .pill.good { background:#dcfce7; color:#166534; }
+  .pill.bad { background:#fee2e2; color:#991b1b; }
+  .ok { color:#166534; font-weight:800; }
+  .warn { color:#991b1b; font-weight:800; }
+  #selftest div { display:grid; grid-template-columns:52px 1fr; gap:8px; font-size:12.5px; padding:3px 0; border-top:1px solid var(--line); align-items:start; }
+  #selftest div span.m { grid-column:2; font-size:11.5px; color:#64748b; }
+  .ctl { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
+  .ctl input[type=range] { flex:1; min-width:150px; }
+  .ctl input[type=number] { width:98px; font:inherit; padding:5px 7px; border:1px solid var(--line); border-radius:7px; }
+  .ctl select { font:inherit; font-size:13px; padding:5px 7px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+  .ctl span.k { font-size:12px; font-weight:800; letter-spacing:.06em; color:#64748b; min-width:112px; }
+  footer { border-top:1px solid var(--line); margin-top:28px; padding:18px 0 40px; font-size:13px; color:#475569; }
+  footer a { color:var(--accent); }
+  .pill.flat { background:#f1f5f9; color:#475569; }
+  .ci { color:#64748b; font-size:11px; white-space:nowrap; }
+  .simline { font-size:13px; color:#475569; margin:0 0 8px; }
+  .simline b { color:#991b1b; }
+  @media (max-width:767px){ header { position:static; } }
+  .ctl select { max-width:100%; }
+  .ctl label.k { font-size:12px; font-weight:800; letter-spacing:.06em; color:#64748b; }
+  .ctl.two { display:grid; grid-template-columns:minmax(0,1fr); gap:8px 24px; }
+  @media (min-width:700px){ .ctl.two { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+  .ctl.two label { display:flex; gap:10px; align-items:center; min-width:0; }
+  .ctl.two span.k { min-width:176px; }
+  @media (max-width:420px){ .ctl.two span.k { min-width:128px; } }
+  .ctl.two input[type=range] { min-width:0; }
+  button.mini { font:inherit; font-size:13px; font-weight:600; padding:5px 12px; border:1px solid var(--line); border-radius:7px; background:#fff; cursor:pointer; }
+  .tiles { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px 18px; }
+  .tiles .note { margin-top:2px; }
+  .tiles .lbl { margin-bottom:2px; }
+  .legend { display:flex; gap:4px; align-items:center; flex-wrap:wrap; font-size:12px; color:#475569; margin:0 0 10px; }
+  .legend i { width:16px; height:16px; border-radius:4px; display:inline-block; font-style:normal; }
+  .legend span { margin:0 4px; }
+  .legend .lg2 { margin-left:10px; display:inline-flex; align-items:center; gap:6px; }
+  .legend .key { outline:2px solid var(--accent); font-size:10px; font-weight:800; text-align:center; line-height:16px; color:#0f172a; }
+  .qs { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
+  .trow { display:grid; grid-template-columns:104px minmax(0,1fr); gap:10px; align-items:start; padding:4px 0; border-top:1px solid var(--line); }
+  .tname { font-size:11.5px; color:#475569; line-height:1.3; }
+  .tname b { display:block; color:var(--ink); }
+  .chart { position:relative; min-width:0; }
+  .chart svg { display:block; touch-action:pan-y; }
+  .chart text { font-size:11.5px; fill:#475569; }
+  .chart text.end { fill:var(--ink); font-weight:600; }
+  .tip { position:absolute; top:8px; width:150px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:12px; box-shadow:0 2px 8px rgba(15,23,42,.14); pointer-events:none; }
+  .tip i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px; }
+  a { color:var(--accent); }
+  table.num.fit { min-width:0; }
+  #code1, #code2, #code3, #code4, #code5, #code6, #code7, #code8 { max-height:520px; overflow:auto; }
+  #selftest div { overflow-wrap:anywhere; }
+  .ctl.three { display:grid; grid-template-columns:minmax(0,1fr); gap:8px 24px; }
+  @media (min-width:900px){ .ctl.three { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+  .ctl.three label, .ctl.four label { display:flex; gap:10px; align-items:center; min-width:0; }
+  .ctl.three span.k { min-width:122px; }
+  .ctl.three select { flex:1; min-width:0; }
+  .ctl.three input[type=range], .ctl.four input[type=range] { min-width:0; }
+  .ctl.four { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 24px; }
+  .ctl.four.hidden { display:none; }
+  @media (min-width:700px){ .ctl.four { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .ctl.four span.k { min-width:86px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 16px; }
+  .round { display:inline-flex; flex-wrap:wrap; gap:3px; padding:4px; border:1.5px solid #475569; border-radius:9px; min-width:0; }
+  .round.rest { border:1.5px dashed #cbd5e1; }
+  .chip { width:24px; height:24px; border-radius:5px; color:#fff; font:800 12px/24px -apple-system,"Inter",system-ui,sans-serif; text-align:center; text-shadow:0 0 2px rgba(15,23,42,.65); }
+  .chip.off { opacity:.3; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:4px; }
+  .chip.none { background:#f1f5f9; }
+  @media (min-width:900px){ .tiles.four { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+  .tip { width:170px; }
+  .chart text.halo { paint-order:stroke; stroke:#fff; stroke-width:4px; }
+  ul.diff { margin:0; padding-left:20px; line-height:1.6; }
+  .codebar { margin:0 0 8px; }
+  pre.wraptext { white-space:pre-wrap; overflow-wrap:anywhere; }
+  .plist { margin:0; padding:0; list-style:none; }
+  .prow { display:grid; grid-template-columns:22px minmax(0,1fr) 74px; gap:8px; align-items:center; padding:5px 6px; border-top:1px solid var(--line); border-radius:6px; font-size:12.5px; line-height:1.35; }
+  .prow .at { font-weight:800; color:#64748b; text-align:right; font-variant-numeric:tabular-nums; }
+  .prow.in .at { color:var(--ink); }
+  .prow.edge { border-bottom:2px solid #0f172a; }
+  .prow.ask { background:#eff6ff; }
+  .prow .ab { display:inline-block; min-width:18px; padding:0 4px; margin-right:6px; border-radius:4px; background:#0f172a; color:#fff; font-size:11px; font-weight:800; text-align:center; }
+  .use { display:flex; align-items:center; gap:6px; font-size:11px; color:#475569; font-variant-numeric:tabular-nums; }
+  .use i { display:block; height:8px; border-radius:0 4px 4px 0; background:#94a3b8; }
+  .use b { min-width:16px; text-align:right; color:var(--ink); }
+  .grid { display:grid; grid-template-columns:20px repeat(12,minmax(0,20px)); gap:2px; font-size:10.5px; color:#64748b; text-align:center; line-height:20px; }
+  .grid i { height:20px; border-radius:4px; background:#f1f5f9; font-style:normal; font-weight:800; color:#0f172a; }
+  .grid i.r { background:#257de0; color:#fff; } .grid i.w { background:#f47230; } .grid i.t { background:#cbd5e1; } .grid i.x { background:transparent; }
+  .grid i.now { outline:2px solid #0f172a; }
+  .keys { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:#475569; margin:8px 0 0; }
+  .keys i { display:inline-block; width:14px; height:14px; border-radius:4px; margin-right:5px; vertical-align:-2px; font:800 10px/14px system-ui,sans-serif; text-align:center; }
+  .chart circle.hit { fill:transparent; }
+  table.num td.grp { border-top:2px solid #94a3b8; }
+  table.num td { white-space:nowrap; }
+  table.num td.txt { white-space:normal; }
+  table.words th, table.words td { text-align:left; white-space:normal; }
+  .tblwrap { margin-top:12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="kicker">PROMPTFROMZERO &middot; DAY 86</p>
+    <p class="simline"><b>Simulation.</b> No language model was run for this page. The judge is a seeded formula with
+      mistakes I made up. They are listed in Understand, step 2, and the lists use seeds 1 to 2,000.</p>
+    <h1>
+      Pairwise ranking &mdash; ask &ldquo;which of these two?&rdquo; instead of &ldquo;sort these hundred&rdquo;. Comparing
+      every pair took <span id="h1a">9,900</span> prompts and scored <span id="h1b">93.2</span> out of 100. Sorting down
+      to 20 first, then comparing those, took <span id="h1c">642</span> and scored <span id="h1d">92.0</span>.
+    </h1>
+    <div class="tabs">
+      <button id="tabLook" class="tab-active" onclick="showTab('look')">Look</button>
+      <button id="tabUnd" onclick="showTab('und')">Understand</button>
+      <button id="tabBuild" onclick="showTab('build')">Build</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- ========================================================= LOOK -->
+<section id="look" class="stack">
+  <div class="card">
+    <h2>Watch a judge rank twelve passages, two at a time</h2>
+    <p class="note" style="margin:0 0 12px">
+      The query is &ldquo;how do I get a coffee stain out of a white cotton shirt&rdquo;. I invented the twelve passages and
+      how useful each one is. The bar and the number beside it show the true place, 1 being the best. No ranking method is
+      told that. It only sees the replies of the judge, and the judge makes mistakes.
+    </p>
+    <div class="ctl three">
+      <label><span class="k">METHOD</span><select id="selHow">
+        <option value="slide">sliding window</option>
+        <option value="heap">heapsort, stopped early</option>
+        <option value="settle" selected>sort, then settle</option>
+        <option value="pairs">all pairs</option>
+      </select></label>
+      <label><span class="k">EACH PAIR IS</span><select id="selOrders">
+        <option value="both">asked both ways</option>
+        <option value="higher">asked once, higher first</option>
+        <option value="lower">asked once, lower first</option>
+        <option value="coin">asked once, coin picks A</option>
+        <option value="mixed" selected>once to sort, twice to settle</option>
+      </select></label>
+      <label><span class="k" id="lblK">PLACES WANTED 3</span><input type="range" id="inK" min="1" max="5" step="1" value="3" /></label>
+    </div>
+    <p class="lbl" style="margin-top:4px">HOW WRONG THE JUDGE IS</p>
+    <div class="ctl three">
+      <label><span class="k" id="lblLean">LEANS TO A 0.3</span><input type="range" id="inLean" min="0" max="15" step="1" value="3" /></label>
+      <label><span class="k" id="lblTaste">ABOUT A PASSAGE 0.3</span><input type="range" id="inTaste" min="0" max="15" step="1" value="3" /></label>
+      <label><span class="k" id="lblFirm">ABOUT A PAIR 0.4</span><input type="range" id="inFirm" min="0" max="15" step="1" value="4" /></label>
+      <label><span class="k" id="lblOrder">ABOUT ONE PROMPT 0.4</span><input type="range" id="inOrder" min="0" max="15" step="1" value="4" /></label>
+      <label><span class="k" id="lblEqual">SAYS EQUAL WITHIN 0.0</span><input type="range" id="inEqual" min="0" max="15" step="1" value="0" /></label>
+      <label><span class="k">SEED</span><input type="number" id="inSeed" value="272" step="1" min="1" /></label>
+    </div>
+    <p class="note" id="rightLine" style="margin:0 0 12px"></p>
+    <div class="ctl">
+      <button type="button" class="mini" id="btnStep">Step through it, one question at a time</button>
+      <button type="button" class="mini" id="btnRun">Run to the end</button>
+      <button type="button" class="mini" id="btnNew">New judge</button>
+      <button type="button" class="mini" id="btnFool">Find a judge that loses the best passage</button>
+      <span class="note" id="stepNote" style="margin:0" aria-live="polite"></span>
+    </div>
+
+    <div class="tiles four">
+      <div><p class="lbl">PROMPTS SENT</p><p class="big" id="tCalls">&mdash;</p><p class="note" id="tCallsN"></p></div>
+      <div><p class="lbl">ANSWERED FROM MEMORY</p><p class="big" id="tMemo">&mdash;</p><p class="note" id="tMemoN"></p></div>
+      <div><p class="lbl">BEST PASSAGE IS IN PLACE</p><p class="big" id="tBest">&mdash;</p><p class="note" id="tBestN"></p></div>
+      <div><p class="lbl" id="lblScore">SCORE OF THE TOP 3</p><p class="big" id="tScore">&mdash;</p><p class="note" id="tScoreN"></p></div>
+    </div>
+
+    <div class="grid2" style="margin-top:18px">
+      <div>
+        <p class="lbl">THE LIST SO FAR</p>
+        <ol id="plist" class="plist"></ol>
+      </div>
+      <div>
+        <p class="lbl">THE LAST QUESTION</p>
+        <pre id="promptBox" class="wraptext"></pre>
+        <p class="note" id="replyLine" style="margin:8px 0 16px"></p>
+        <p class="lbl">WHICH PAIRS WERE COMPARED</p>
+        <div id="grid" class="grid" role="img"></div>
+        <p class="keys"><span><i style="background:#257de0"></i>right</span><span><i style="background:#f47230">&times;</i>wrong</span><span><i style="background:#cbd5e1">=</i>tie</span><span><i style="background:#f1f5f9"></i>never asked</span></p>
+        <p class="note" id="gridNote"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">The same settings, four hundred judges</h3>
+    <p class="note" style="margin:0 0 8px">One run is one roll of the dice, and I picked seed 272 because the methods disagree on it. Here every method faces the same four hundred judges.</p>
+    <div class="tblwrap"><table class="num" id="tLook"></table></div>
+    <p class="note" id="lookNote"></p>
+  </div>
+</section>
+
+<!-- ================================================== UNDERSTAND -->
+<section id="und" class="stack hidden">
+
+  <div class="card">
+    <h2>Step 1 &mdash; Ask a small question many times</h2>
+    <p>
+      Suppose a search returns 100 passages and you want the best ten at the top. You can paste all 100 into one prompt
+      and ask a language model to sort them. That is a <b>listwise</b> prompt. It is one call, but it is a hard task, and
+      the reply can skip passages, repeat them, or not be a list at all. Or you can show the model two passages and ask
+      which one fits the query better. That is <b>Pairwise Ranking Prompting</b>, or PRP, from a 2023 paper by Zhen Qin
+      and colleagues at Google Research. Each question is easy and the reply is one of two phrases. In exchange you need many questions, and a
+      method that turns the answers into an order. The table is the paper&rsquo;s own result on real models. Every other
+      number on this page comes from my simulation or from arithmetic, unless I say it is the paper&rsquo;s.
+    </p>
+    <div class="tblwrap"><table class="num" id="tPaper"></table></div>
+    <p class="note">
+      Scores are NDCG@10, explained in step 3, for reordering the top 100 passages of a keyword search (BM25) on two public test sets.
+      Source: Table 2 of <a href="https://arxiv.org/abs/2306.17563">&ldquo;Large Language Models are Effective Text Rankers
+      with Pairwise Ranking Prompting&rdquo;</a> (Qin et al., arXiv 2306.17563, version 2, accepted at NAACL 2024).
+      The pairwise rows use FLAN-UL2, an open model with 20 billion parameters.
+    </p>
+    <h3>How this differs from two earlier days</h3>
+    <ul class="diff">
+      <li><a href="day8-rag-rerank.html">Day 8</a> and <a href="day14-reranking.html">Day 14</a> reorder with a separate
+        scoring model that gives each passage a number. This uses a general chat model, which never gives a number. It only says which of two is better.</li>
+      <li><a href="day3-self-consistency.html">Day 3, self-consistency</a> asks one question many times and takes a vote.
+        This asks many different questions and has to fit the answers together.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Step 2 &mdash; What stands in for the model</h2>
+    <p>
+      I cannot call a model from this page. So a passage here is one number, how useful it is, drawn from a bell curve with
+      a spread of 1. The judge compares two of those numbers, but it sees them through four kinds of mistake. All four are
+      on the same scale as usefulness, and I invented their sizes. The list it starts from is rough as well: a made-up first search that
+      sees each passage with an error of 1.5. The same prompt always gets the same answer, as you would expect from a model
+      with its randomness turned off. So asking the identical question again teaches you nothing, and a stored answer is as good as a new one.
+    </p>
+    <div class="tblwrap"><table class="num words" id="tJudge"></table></div>
+    <p class="note" id="judgeNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 3 &mdash; How I score a ranking</h2>
+    <p>
+      The score is <b>NDCG@10</b>, the same measure as in the paper. Each passage has a grade, and a higher grade is worth
+      more: 7 points for grade 3, then 3, then 1, then 0. Here the best 5% of a list get grade 3, the next 10% grade 2 and
+      the next 15% grade 1. Points count fully in first place and less further down, because people read from the top. Add
+      up the first ten places, divide by what the perfect order would have earned, and multiply by 100. So 100 means the top
+      ten could not be better. The table shows what a few mistakes cost on a list of 20 when you look at the top five. I also count how often the single
+      best passage comes out first, which is a much harder test.
+    </p>
+    <div class="tblwrap"><table class="num fit" id="tScoring"></table></div>
+    <p class="note" id="scoringNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 4 &mdash; All pairs: count the wins</h2>
+    <p>
+      The simplest method compares every passage with every other one. A win is one point and a tie is half a point. Then you
+      sort by points. Each passage gets 99 results in a list of 100, so a wrong answer moves it by one point and no single
+      mistake matters much. All the questions can go out at the same moment, because none depends on another. The
+      price is that the number of questions grows with the square of the list. Twice the passages means about four times the
+      prompts, and each pair is asked twice, once in each order.
+    </p>
+    <div class="tblwrap"><table class="num" id="tSizes"></table></div>
+    <p class="note" id="sizesNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 5 &mdash; Heapsort: stop when you have ten</h2>
+    <p>
+      A sorting algorithm needs far fewer comparisons, and it does not care who answers them. Heapsort arranges the
+      passages as a tree in which each one beats the two below it, so the best sits at the top. Take it off, move the last
+      passage into the gap, and let it sink until it beats what is under it. The next best has now risen to the
+      top. You want ten passages, so stop after ten. The first ten come out the same either way, and the rest of the
+      sort was wasted on places nobody reads. The weakness is that each answer is used once and never checked. One wrong
+      reply near the top can push a good passage out of the ten.
+    </p>
+    <div class="tblwrap"><table class="num" id="tHeap"></table></div>
+    <p class="note" id="heapNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 6 &mdash; Sliding window: one lost question ends the climb</h2>
+    <p>
+      Start at the bottom of the list and compare the last two passages. If the lower one wins, swap them. Move up one place
+      and repeat until you reach the top. One pass carries a good passage upwards like a bubble, and ten passes settle ten places. The trouble
+      is that a climbing passage has to win <b>every</b> question on the way. A single wrong answer or tie stops it there.
+      Suppose each question goes right 95% of the time: a passage that starts in place 60 needs 59 wins in a row, and the
+      chance of that is <span id="climb95"></span>. So this method depends heavily on where things start. It defends a good starting
+      order well and repairs a bad one poorly.
+    </p>
+    <div class="tblwrap"><table class="num" id="tPasses"></table></div>
+    <p class="note" id="passesNote"></p>
+    <div class="tblwrap" style="margin-top:14px"><table class="num" id="tClimb"></table></div>
+    <p class="note" id="climbNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 7 &mdash; What asking both ways buys, and where it buys nothing</h2>
+    <p>
+      A model may favour whichever passage it reads first. The paper therefore asks each pair twice with A and B swapped,
+      and calls it a tie when the replies conflict. For all pairs this works very well: the lean cancels, and a tie is simply half a
+      point each. For heapsort and the sliding window it buys almost nothing. There a tie means &ldquo;leave the order as it is&rdquo;, and
+      a judge that leans towards A already does that when the higher passage is shown first. The second prompt only
+      matters when it changes the result, and it rarely does. A tie option is a bad idea there for the same reason.
+      If the judge may say &ldquo;equal&rdquo;, the sorts stop moving, while all pairs does not mind.
+    </p>
+    <div class="tblwrap"><table class="num" id="tOrders"></table></div>
+    <p class="note" id="ordersNote"></p>
+    <div class="tblwrap" style="margin-top:14px"><table class="num" id="tEqual"></table></div>
+    <p class="note" id="equalNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 8 &mdash; Sort first, then settle the shortlist</h2>
+    <p>
+      Put the two ideas together. Use the cheap sort to get from 100 passages down to 20, twice as many as you need. It only
+      has to avoid losing good passages, and their order does not matter yet. Then compare those 20 with each other in every pair,
+      both ways, and keep the best ten. The sort does its work where mistakes are cheap, and the careful part is spent where
+      they are not. From step 7 we also know that the sort needs only one prompt per question. I did not find this
+      combination in the paper, and I make no claim that it is new.
+    </p>
+    <p class="lbl">SCORE AGAINST PROMPTS SENT, NINE METHODS, 100 PASSAGES (SIMULATED)</p>
+    <div class="chart" id="chCost"></div>
+    <div class="tblwrap"><table class="num" id="tMain"></table></div>
+    <p class="note" id="mainNote"></p>
+    <div class="tblwrap" style="margin-top:14px"><table class="num fit" id="tPool"></table></div>
+    <p class="note" id="poolNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 9 &mdash; The kind of mistake decides what extra questions are worth</h2>
+    <p>
+      In the paper, all pairs, heapsort and ten sliding passes scored within about a point of each other. In step 8 they are far
+      apart. Both can be true. The five judges below are all right about as often, but for different reasons. If the judge has a
+      wrong opinion about a <b>passage</b>, it repeats it in every question, and the answers still fit together
+      perfectly. Then every method returns the same list, as in the first row, and extra questions buy nothing. If it is wrong about a
+      <b>pair</b>, the mistakes are scattered, and more comparisons average them out. The paper&rsquo;s numbers look more
+      like the first kind. That is only a hint, because I do not have the answers its models gave.
+    </p>
+    <div class="tblwrap"><table class="num" id="tKinds"></table></div>
+    <p class="note" id="kindsNote"></p>
+    <div class="tblwrap" style="margin-top:14px"><table class="num" id="tScale"></table></div>
+    <p class="note" id="scaleNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 10 &mdash; When A beats B, B beats C and C beats A</h2>
+    <p>
+      A judge that is wrong about pairs can go in a circle. No order agrees with all three of those answers, so the method has to pick,
+      and what it picks depends on the starting order. In the small table, three passages form a circle, and each of them comes out
+      first from some start. This holds in general. One pass of the sliding window always returns a member of the
+      <b>top group</b>, the smallest set of passages that beat everyone outside it, and every member of that group can come first. The self-check
+      confirms it for all 1,024 ways five passages can beat each other, from all 120 starting orders. The second table
+      turns the whole starting list upside down, a test the paper ran as well.
+    </p>
+    <div class="tblwrap"><table class="num fit" id="tCircle"></table></div>
+    <p class="note" id="circleNote"></p>
+    <div class="tblwrap" style="margin-top:14px"><table class="num" id="tFlip"></table></div>
+    <p class="note" id="flipNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>Step 11 &mdash; How good would one list reply have to be?</h2>
+    <p>
+      My simulated list reply scores well in step 8 for a single prompt. Do not read that as a result. It follows from the
+      error I gave it, and I made that up. The useful question is the other way round: how precise must one reply over 100
+      passages be to match thousands of small questions? The chart answers that for this judge. One line is a reply that is always complete. The other
+      leaves out 5% of the passages and is unreadable 5% of the time, and then the starting order is used. The paper&rsquo;s
+      authors tried a list prompt on the same 20-billion model and found very few of the replies usable, while only about 0.02% of its
+      pairwise replies broke the format.
+    </p>
+    <p class="lbl">SCORE OF ONE LIST REPLY AS ITS ERROR GROWS (SIMULATED)</p>
+    <p class="keys" style="margin:0 0 6px"><span><i style="background:#257de0"></i>always complete</span><span><i style="background:#f47230"></i>5% gaps, 5% unreadable</span></p>
+    <div class="chart" id="chList"></div>
+    <div class="tblwrap"><table class="num fit" id="tList"></table></div>
+    <p class="note" id="listNote"></p>
+  </div>
+
+  <div class="card">
+    <h2>What I would do, and what this page does not cover</h2>
+    <p>
+      With about 20 passages or fewer, compare all pairs both ways: at most 380 prompts, sent together. With more, sort down
+      to twice what you need, one prompt per question with the higher passage as A, then settle the shortlist both ways.
+      Store every answer, because sorting methods ask the same question again. Do not offer the model an
+      &ldquo;equal&rdquo; option while sorting. Before paying for all pairs, test 20 passages and count the circles. If
+      there are none, the judge&rsquo;s mistakes are probably about passages, and more questions will not repair them.
+    </p>
+    <p class="note" id="probeNote" style="margin:0 0 12px"></p>
+    <h3>Not covered</h3>
+    <p>
+      No model was called, so none of these scores transfer to yours. The sizes of the mistakes are invented, and each one is
+      independent of the others. A real model may lean towards longer passages, or make its worst mistakes on the closest
+      calls. I count prompts and passages read, not tokens or money. I use only the reply, not the probabilities some APIs
+      return with it. I did not simulate the sliding list prompts used in earlier work, several shuffled list replies averaged
+      together, or models that were trained to rank.
+    </p>
+  </div>
+</section>
+
+<!-- ======================================================== BUILD -->
+<section id="build" class="stack hidden">
+  <div class="card">
+    <h2>1. The prompt</h2>
+    <p>
+      This is the template printed in the paper&rsquo;s Appendix E, filled in with two passages from the demo. It asks for one of
+      two phrases and nothing else. The paper used the same wording on all nine of its data sets.
+    </p>
+    <div class="codebar"><button type="button" class="mini" data-copy="code1">Copy the prompt</button></div>
+    <pre id="code1" class="wraptext"></pre>
+  </div>
+  <div class="card">
+    <h2>2. Read the choice back out</h2>
+    <p>
+      1 means passage A, &minus;1 means passage B. A reply that names both, or neither, is 0 and counts as a tie. Do not guess from
+      a reply you cannot read.
+    </p>
+    <pre id="code2"></pre>
+    <div class="tblwrap" style="margin-top:10px"><table class="num fit" id="tRead"></table></div>
+  </div>
+  <div class="card">
+    <h2>3. All pairs</h2>
+    <p>
+      The ranking methods never talk to a model. Each is a generator: it yields the pairs it wants compared and receives
+      the answers. So the same code runs against the simulated judge on this page and against a real API.
+    </p>
+    <pre id="code3"></pre>
+  </div>
+  <div class="card">
+    <h2>4. Heapsort that stops at k</h2>
+    <p>
+      The heap is a plain array: the two passages below position <code>i</code> are at <code>2i + 1</code> and
+      <code>2i + 2</code>. A tie goes to whichever passage started higher.
+    </p>
+    <pre id="code4"></pre>
+  </div>
+  <div class="card">
+    <h2>5. Sliding window</h2>
+    <p>The shortest of them, and the easiest to get wrong in practice, because it asks many questions more than once.</p>
+    <pre id="code5"></pre>
+  </div>
+  <div class="card">
+    <h2>6. Sort, then settle: the whole thing for any chat API</h2>
+    <p>
+      This box is complete. You supply <code>ask</code>, which sends one prompt and returns the reply as text. It stores every
+      answer, sends at most <code>atOnce</code> prompts at a time, and sorts with one prompt per question before it settles the
+      shortlist both ways. The self-check below runs exactly this text with a pretend <code>ask</code>.
+    </p>
+    <div class="codebar"><button type="button" class="mini" data-copy="code6">Copy the code</button></div>
+    <pre id="code6"></pre>
+  </div>
+  <div class="card">
+    <h2>7. The simulated judge</h2>
+    <p>
+      One line adds up the true gap and the four mistakes, and the sign of the total is the answer. Every random number is drawn when the
+      list is made, so all methods face the same judge.
+    </p>
+    <pre id="code7"></pre>
+  </div>
+  <div class="card">
+    <h2>8. Keep the bill</h2>
+    <p>
+      The desk turns prompts into comparisons, remembers every answer, and counts what was sent. The loop under it drives
+      any of the methods.
+    </p>
+    <pre id="code8"></pre>
+  </div>
+  <div class="card">
+    <h2>9. Self-check</h2>
+    <p class="note" style="margin:0 0 10px">
+      Running in your browser now, on the same engine as every table on this page. The tables in Understand were recorded
+      from that engine. Two of them are recomputed below and must match the recording.
+    </p>
+    <div id="selftest"><p class="note">Running&hellip;</p></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0">
+      PromptFromZero &middot; Day 86 &middot; Pairwise ranking prompting. Sorting finds the shortlist cheaply, and comparing every
+      pair is worth its price only at the top, and only when the judge&rsquo;s mistakes are scattered.
+    </p>
+  </div>
+</footer>
+</div>
+
+<script>
+// ===== ENGINE:BEGIN =====
+// ======================================================================
+// PAIRWISE RANKING - ask "A or B?" instead of "sort this list".
+//
+// The judge on this page is a SIMULATION. No language model was run. A
+// "passage" is one number, its true usefulness, and the judge sees that
+// number through errors that I made up. Passages are numbered by true
+// usefulness, so passage 0 is always the best one. The ranking methods are
+// never told that. Everything is a pure function of its inputs, and every
+// random draw comes from a seed.
+// ======================================================================
+const ENGINE = (() => {
+
+  // The invented judge behind the recorded tables. Usefulness is drawn from a
+  // bell curve of spread 1, and every error below is on that same scale.
+  const JUDGE = {
+    lean: 0.3,        // leans toward the passage shown first
+    taste: 0.3,       // error it holds about a passage, in every question and in a list
+    firm: 0.4,        // error it holds about one pair, whichever is shown first
+    order: 0.4,       // error that belongs to one prompt, so swapping A and B redraws it
+    equal: 0,         // closer than this and it answers "equal"
+    list: 0.4,        // extra error on each passage when it sorts a whole list at once
+    missing: 0.05,    // share of passages a list reply leaves out
+    unusable: 0.05    // share of list replies that cannot be read at all
+  };
+  const START_ERROR = 1.5;       // how rough the order is that the judge is handed
+
+  // ---------------------------------------------------- seeded randomness
+  function randomFrom(seed, stream) {       // sfc32
+    let a = seed >>> 0, b = stream >>> 0, c = 0x9E3779B9, d = 1;
+    const next = () => {
+      const t = (((a + b) >>> 0) + d) >>> 0;
+      d = (d + 1) >>> 0;
+      a = (b ^ (b >>> 9)) >>> 0;
+      b = (c + (c << 3)) >>> 0;
+      c = (((c << 21) | (c >>> 11)) + t) >>> 0;
+      return t / 4294967296;
+    };
+    for (let i = 0; i < 12; i++) next();
+    return next;
+  }
+  function bellFrom(rand) {                 // normal draws, made two at a time
+    let spare = null;
+    return () => {
+      if (spare !== null) { const z = spare; spare = null; return z; }
+      const r = Math.sqrt(-2 * Math.log(1 - rand())), angle = 2 * Math.PI * rand();
+      spare = r * Math.sin(angle);
+      return r * Math.cos(angle);
+    };
+  }
+
+  // One list to rank, with every error the judge will make on it already drawn.
+  // So all methods face the same judge, and the same prompt always gets the same answer.
+  function makeList(n, seed, useful) {
+    const rand = randomFrom(seed, n), bell = bellFrom(rand);
+    const x = useful ? useful.slice() : Array.from({ length: n }, bell).sort((p, q) => q - p);
+    const rough = () => {
+      const seen = x.map((v) => v + START_ERROR * bell());
+      return x.map((_, i) => i).sort((i, j) => seen[j] - seen[i]);
+    };
+    const start = rough(), other = rough();          // two starting orders of the same quality
+    const taste = x.map(bell), order = Float64Array.from({ length: n * n }, bell);
+    const firm = new Float64Array(n * n), coin = new Uint8Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      firm[i * n + j] = bell(); firm[j * n + i] = -firm[i * n + j];
+      coin[i * n + j] = rand() < 0.5 ? 1 : 0;
+    }
+    return { n, x, start, other, taste, order, firm, coin, list: x.map(bell), missing: x.map(rand), unusable: rand() };
+  }
+
+  // ------------------------------------------------------ the fake judge
+  // One prompt. 1: it picked the passage shown first. -1: the second. 0: "equal".
+  function askJudge(list, judge, first, second) {
+    const at = first * list.n + second;
+    const gap = list.x[first] - list.x[second] + judge.taste * (list.taste[first] - list.taste[second]);
+    const pull = gap + judge.firm * list.firm[at] + judge.order * list.order[at] + judge.lean;
+    return Math.abs(pull) <= judge.equal ? 0 : pull > 0 ? 1 : -1;
+  }
+
+  // The chance that one prompt names the better of two passages, `gap` apart.
+  function chanceRight(gap, judge, betterFirst) {
+    const spread = Math.sqrt(2 * judge.taste ** 2 + judge.firm ** 2 + judge.order ** 2);
+    const z = (gap + (betterFirst ? judge.lean : -judge.lean) - judge.equal) / spread;
+    if (!(Math.abs(z) < 8)) return z > 0 ? 1 : 0;
+    const steps = 400, h = z / steps, bell = (t) => Math.exp(-t * t / 2);
+    let sum = bell(0) + bell(z);                     // Simpson's rule under the bell curve
+    for (let i = 1; i < steps; i++) sum += bell(i * h) * (i % 2 ? 4 : 2);
+    return 0.5 + sum * h / 3 / Math.sqrt(2 * Math.PI);
+  }
+
+  // Turns prompts into comparisons, remembers every answer and keeps the bill.
+  //   "both"    ask A-B and B-A; if the two answers conflict it is a tie
+  //   "higher"  one prompt, with the passage that started higher shown first
+  //   "lower"   one prompt, with the passage that started lower shown first
+  //   "coin"    one prompt, and a coin decides which is shown first
+  function makeDesk(list, judge, start) {
+    const n = list.n, known = new Int8Array(n * n).fill(9), rank = [];
+    start.forEach((p, i) => { rank[p] = i; });
+    const desk = { asked: 0, calls: 0, waits: 0 };
+    desk.prompt = (first, second) => {
+      const at = first * n + second;
+      desk.asked += 1;
+      if (known[at] === 9) { known[at] = askJudge(list, judge, first, second); desk.calls += 1; }
+      return known[at];
+    };
+    desk.compare = (i, j, orders) => {
+      if (orders === "both") {
+        const one = desk.prompt(i, j), two = -desk.prompt(j, i);
+        return one === two ? one : 0;
+      }
+      const iFirst = orders === "coin" ? (list.coin[Math.min(i, j) * n + Math.max(i, j)] === 1) === (i < j)
+        : (orders === "higher") === (rank[i] < rank[j]);
+      return iFirst ? desk.prompt(i, j) : -desk.prompt(j, i);
+    };
+    return desk;
+  }
+
+  // -------------------------------------------------- the ranking methods
+  // None of these talks to a model. Each one yields the pairs it wants compared
+  // and gets the answers back: 1 if the first of a pair is better, -1 if the
+  // second is, 0 if nobody could say. Pairs yielded together can be sent together.
+
+  // All pairs: a win is one point, a tie half a point. Equal points keep the old order.
+  function* allPairs(start) {
+    const pairs = [], points = new Map(start.map((p) => [p, 0]));
+    for (let a = 0; a < start.length; a++) for (let b = a + 1; b < start.length; b++) pairs.push([start[a], start[b]]);
+    const answers = yield { pairs, order: start, careful: true };
+    pairs.forEach(([p, q], i) => {
+      points.set(p, points.get(p) + (1 + answers[i]) / 2);
+      points.set(q, points.get(q) + (1 - answers[i]) / 2);
+    });
+    return start.slice().sort((p, q) => points.get(q) - points.get(p));
+  }
+
+  // Heapsort that stops once it has the first k. A tie goes to the earlier start.
+  function* heapTop(start, k) {
+    const heap = start.slice(), top = [], rank = new Map(start.map((p, i) => [p, i]));
+    function* better(a, b) {
+      const [answer] = yield { pairs: [[heap[a], heap[b]]], top, heap };
+      return answer === 0 ? rank.get(heap[a]) < rank.get(heap[b]) : answer > 0;
+    }
+    function* sink(at) {
+      for (;;) {
+        let child = 2 * at + 1;
+        if (child >= heap.length) return;
+        if (child + 1 < heap.length && (yield* better(child + 1, child))) child += 1;
+        if (!(yield* better(child, at))) return;
+        [heap[at], heap[child]] = [heap[child], heap[at]];
+        at = child;
+      }
+    }
+    for (let at = (heap.length >> 1) - 1; at >= 0; at--) yield* sink(at);
+    while (top.length < k && heap.length) {
+      top.push(heap[0]);
+      const last = heap.pop();
+      if (heap.length) { heap[0] = last; yield* sink(0); }
+    }
+    return top.concat(start.filter((p) => !top.includes(p)));
+  }
+
+  // Sliding window: walk up from the bottom and swap neighbours when the lower one wins.
+  function* slideUp(start, passes) {
+    const list = start.slice();
+    for (let pass = 0; pass < passes; pass++) {
+      for (let at = list.length - 1; at > pass; at--) {
+        const [answer] = yield { pairs: [[list[at - 1], list[at]]], order: list };
+        if (answer < 0) [list[at - 1], list[at]] = [list[at], list[at - 1]];
+      }
+    }
+    return list;
+  }
+
+  // Sort down to a shortlist, then settle the shortlist with all pairs.
+  function* sortThenSettle(start, pool) {
+    const sorted = yield* heapTop(start, pool);
+    const settled = yield* allPairs(sorted.slice(0, pool));
+    return settled.concat(sorted.slice(pool));
+  }
+  function* settleFirst(start, pool) {      // the control: settle without sorting
+    return (yield* allPairs(start.slice(0, pool))).concat(start.slice(pool));
+  }
+
+  function stepsFor(how, start, k, size) {
+    const n = start.length;
+    if (how === "pairs") return allPairs(start);
+    if (how === "heap") return heapTop(start, Math.min(size || k, n));
+    if (how === "slide") return slideUp(start, Math.min(size || k, n - 1));
+    if (how === "settle") return sortThenSettle(start, Math.min(size || 2 * k, n));
+    return settleFirst(start, Math.min(size || 3 * k, n));
+  }
+
+  // One listwise reply, with its own kinds of error.
+  function listReply(list, judge, start) {
+    if (list.unusable < judge.unusable) return start.slice();
+    const seen = list.x.map((v, p) => v + judge.taste * list.taste[p] + judge.list * list.list[p]);
+    const named = start.filter((p) => list.missing[p] >= judge.missing), left = start.filter((p) => list.missing[p] < judge.missing);
+    return named.sort((p, q) => seen[q] - seen[p]).concat(left);
+  }
+
+  // Run one method on one list. calls = different prompts sent, asked = with the
+  // repeats, waits = times it must stop for an answer, reads = passages in those prompts.
+  function rankOnce(list, judge, plan, k, start = list.start) {
+    if (plan.how === "start") return { order: start.slice(), calls: 0, asked: 0, waits: 0, reads: 0 };
+    if (plan.how === "list") return { order: listReply(list, judge, start), calls: 1, asked: 1, waits: 1, reads: list.n };
+    const desk = makeDesk(list, judge, start), steps = stepsFor(plan.how, start, k, plan.size);
+    let s = steps.next();
+    while (!s.done) {
+      const before = desk.calls, orders = ordersFor(plan.orders, s.value);
+      const answers = s.value.pairs.map(([p, q]) => desk.compare(p, q, orders));
+      if (desk.calls > before) desk.waits += 1;
+      s = steps.next(answers);
+    }
+    return { order: s.value, calls: desk.calls, asked: desk.asked, waits: desk.waits, reads: 2 * desk.calls };
+  }
+  // "mixed": one prompt while sorting, both orders for the all-pairs part.
+  function ordersFor(orders, step) {
+    return orders === "mixed" ? (step.careful ? "both" : "higher") : orders || "both";
+  }
+
+  // ------------------------------------------------------------- scoring
+  // Grades by true place: the top 5% of a list are worth 3, the next 10% are
+  // worth 2, the next 15% are worth 1, and the rest nothing.
+  function gradeOf(p, n) {
+    const a = Math.ceil(0.05 * n), b = a + Math.ceil(0.1 * n), c = b + Math.ceil(0.15 * n);
+    return p < a ? 3 : p < b ? 2 : p < c ? 1 : 0;
+  }
+  // NDCG@k, out of 100: the gain of the first k, with later places counting
+  // less, divided by the same sum for the perfect order.
+  function ndcg(order, k) {
+    let got = 0, best = 0;
+    for (let i = 0; i < Math.min(k, order.length); i++) {
+      const weight = 1 / Math.log2(i + 2);
+      got += weight * (2 ** gradeOf(order[i], order.length) - 1);
+      best += weight * (2 ** gradeOf(i, order.length) - 1);
+    }
+    return 100 * got / best;
+  }
+
+  // ----------------------------------------------------------- the trials
+  // Every plan on the same seeded lists. It pauses after each list, so a page can
+  // stay responsive. spec = { n, k, judge, plans, lists, from, flip, restart, useful }
+  function* study(spec) {
+    const { n, k, judge, plans, lists } = spec, from = spec.from || 1, names = ["calls", "asked", "waits", "reads"];
+    const sums = plans.map(() => ({ ndcg: 0, square: 0, first: 0, calls: 0, asked: 0, waits: 0, reads: 0, moved: 0, behind: 0, behind2: 0 }));
+    for (let seed = from; seed < from + lists; seed++) {
+      const list = makeList(n, seed, spec.useful), start = spec.flip ? list.start.slice().reverse() : list.start;
+      const runs = plans.map((plan) => rankOnce(list, judge, plan, k, start)), scores = runs.map((r) => ndcg(r.order, k));
+      runs.forEach((r, i) => {
+        const s = sums[i], behind = scores[plans.length - 1] - scores[i];      // against the last plan, on the same list
+        s.ndcg += scores[i]; s.square += scores[i] ** 2; s.behind += behind; s.behind2 += behind ** 2;
+        if (r.order[0] === 0) s.first += 1;
+        for (const f of names) s[f] += r[f];
+        if (spec.restart && rankOnce(list, judge, plans[i], k, list.other).order[0] !== r.order[0]) s.moved += 1;
+      });
+      yield seed;
+    }
+    const margin = (mean, square) => 1.96 * Math.sqrt(Math.max(0, square - mean ** 2) / lists);      // 95%
+    return sums.map((s) => {
+      const out = {};
+      for (const f in s) out[f] = s[f] / lists;
+      return { ...out, margin: margin(out.ndcg, out.square), behindMargin: margin(out.behind, out.behind2) };
+    });
+  }
+
+  // How often the best passage comes out first, by the place it started from.
+  function* byStart(spec) {
+    const { n, k, judge, plans, lists, edges } = spec, rows = edges.map(() => ({ lists: 0, first: plans.map(() => 0) }));
+    for (let seed = 1; seed <= lists; seed++) {
+      const list = makeList(n, seed), row = rows[edges.findIndex((e) => list.start.indexOf(0) < e)];
+      row.lists += 1;
+      plans.forEach((plan, i) => { if (rankOnce(list, judge, plan, k).order[0] === 0) row.first[i] += 1; });
+      yield seed;
+    }
+    return rows;
+  }
+
+  // What the judge does with single pairs, and how often three passages go in a circle.
+  function* habits(spec) {
+    const { n, judge, lists } = spec, c = { prompts: 0, right: 0, pairs: 0, clash: 0, agree: 0, agreeRight: 0, circles: 0, triples: 0, clear: 0 };
+    for (let seed = 1; seed <= lists; seed++) {
+      const list = makeList(n, seed), beats = list.x.map(() => new Uint8Array(n)), before = c.circles;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {          // i is truly better than j
+        const one = askJudge(list, judge, i, j), two = -askJudge(list, judge, j, i);
+        c.pairs += 1; c.prompts += 2; c.right += (one > 0) + (two > 0);
+        if (one !== two || one === 0) { c.clash += 1; continue; }
+        c.agree += 1;
+        if (one > 0) { c.agreeRight += 1; beats[i][j] = 1; } else beats[j][i] = 1;
+      }
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let m = j + 1; m < n; m++) {
+        c.triples += 1;
+        if (beats[i][j] ? beats[j][m] && beats[m][i] : beats[j][i] && beats[i][m] && beats[m][j]) c.circles += 1;
+      }
+      if (c.circles === before) c.clear += 1;                                // not one circle in this list
+      yield seed;
+    }
+    return { right: c.right / c.prompts, clash: c.clash / c.pairs, agreeRight: c.agreeRight / c.agree, circles: c.circles / c.triples, clear: c.clear / lists };
+  }
+  function finish(steps) {
+    let s = steps.next();
+    while (!s.done) s = steps.next();
+    return s.value;
+  }
+
+  // --------------------------------------------- the same, with a real API
+  function buildPrompt(query, a, b) {
+    return "Given a query " + query + ", which of the following two passages is more relevant to the query?\n\n" +
+      "Passage A: " + a + "\n\nPassage B: " + b + "\n\nOutput Passage A or Passage B:";
+  }
+  // 1: passage A. -1: passage B. 0: neither or both, which counts as a tie.
+  function readChoice(text) {
+    const bare = /^\W*(?:passage\s*)?([ab])\W*$/i.exec(String(text));
+    const named = [...String(text).matchAll(/\bpassage\s+([ab])\b/gi)].map((m) => m[1]);
+    const said = new Set((bare ? [bare[1]] : named).map((c) => c.toUpperCase()));
+    return said.size !== 1 ? 0 : said.has("A") ? 1 : -1;
+  }
+  // `ask` is your own function: it sends one prompt and resolves to the reply.
+  async function rankPassages(ask, query, passages, { k = 10, pool = 2 * k, atOnce = 8 } = {}) {
+    const known = new Map(), queue = [];
+    let calls = 0, busy = 0;
+    const send = () => {
+      while (busy < atOnce && queue.length) {
+        const { text, resolve, reject } = queue.shift();
+        busy += 1; calls += 1;
+        Promise.resolve(ask(text)).then(resolve, reject).finally(() => { busy -= 1; send(); });
+      }
+    };
+    const choose = (first, second) => {              // one prompt, never sent twice
+      const key = first + "," + second;
+      if (!known.has(key)) {
+        const reply = new Promise((resolve, reject) => queue.push({ text: buildPrompt(query, passages[first], passages[second]), resolve, reject }));
+        known.set(key, reply.then(readChoice));
+        send();
+      }
+      return known.get(key);
+    };
+    const compare = async (i, j, both) => {          // passages arrive in their starting order
+      if (!both) return i < j ? choose(i, j) : -(await choose(j, i));
+      const [one, two] = await Promise.all([choose(i, j), choose(j, i)]);
+      return one === -two ? one : 0;
+    };
+    const steps = sortThenSettle(passages.map((_, i) => i), Math.min(pool, passages.length));
+    let s = steps.next();
+    while (!s.done) {
+      const { pairs, careful } = s.value;
+      s = steps.next(await Promise.all(pairs.map(([i, j]) => compare(i, j, careful))));
+    }
+    return { top: s.value.slice(0, k), order: s.value, calls };
+  }
+
+  return { JUDGE, START_ERROR, randomFrom, bellFrom, makeList, askJudge, chanceRight, makeDesk, allPairs, heapTop, slideUp, sortThenSettle, settleFirst,
+           stepsFor, listReply, rankOnce, ordersFor, gradeOf, ndcg, study, byStart, habits, finish, buildPrompt, readChoice, rankPassages };
+})();
+// ===== ENGINE:END =====
+</script>
+
+<script>
+// ===== RECORDED:BEGIN =====
+// Output of ENGINE.study, ENGINE.byStart and ENGINE.habits, rounded to six decimals.
+// Scores are out of 100. "first" and "moved" are shares of lists. The page recomputes
+// part of this below, and the verifier repeats all of it with other code and other dice.
+const RECORDED = {
+  "main": {"lists":2000,"rows":[{"ndcg":48.214778,"margin":0.650546,"first":0.136,"calls":0,"asked":0,"waits":0,"reads":0,"moved":0.953,"behind":44.994292,"behindMargin":0.658233},{"ndcg":81.639712,"margin":0.544682,"first":0.434,"calls":1,"asked":1,"waits":1,"reads":100,"moved":0.044,"behind":11.569358,"behindMargin":0.519499},{"ndcg":59.686941,"margin":0.581087,"first":0.4515,"calls":198,"asked":198,"waits":99,"reads":396,"moved":0.5885,"behind":33.52213,"behindMargin":0.572457},{"ndcg":71.304,"margin":0.605472,"first":0.4515,"calls":748.366,"asked":1890,"waits":374.183,"reads":1496.732,"moved":0.5885,"behind":21.90507,"behindMargin":0.578895},{"ndcg":85.235461,"margin":0.418049,"first":0.474,"calls":447.258,"asked":495.593,"waits":223.629,"reads":894.516,"moved":0.5095,"behind":7.973609,"behindMargin":0.37053},{"ndcg":91.957897,"margin":0.270877,"first":0.585,"calls":641.8325,"asked":731.137,"waits":321.5625,"reads":1283.665,"moved":0.105,"behind":1.251173,"behindMargin":0.165371},{"ndcg":83.854977,"margin":0.417808,"first":0.5445,"calls":870,"asked":870,"waits":1,"reads":1740,"moved":0.382,"behind":9.354093,"behindMargin":0.398763},{"ndcg":91.788883,"margin":0.26735,"first":0.5455,"calls":4950,"asked":4950,"waits":1,"reads":9900,"moved":0.3855,"behind":1.420187,"behindMargin":0.198701},{"ndcg":92.574878,"margin":0.247629,"first":0.5605,"calls":4950,"asked":4950,"waits":1,"reads":9900,"moved":0.0895,"behind":0.634193,"behindMargin":0.139768},{"ndcg":93.20907,"margin":0.23741,"first":0.592,"calls":9900,"asked":9900,"waits":1,"reads":19800,"moved":0.05,"behind":0,"behindMargin":0}]},
+  "head": {"lists":20,"rows":[{"ndcg":52.909082,"margin":5.080885,"first":0,"calls":0,"asked":0,"waits":0,"reads":0,"moved":1,"behind":40.931838,"behindMargin":5.965877},{"ndcg":76.719301,"margin":6.624978,"first":0.35,"calls":1,"asked":1,"waits":1,"reads":100,"moved":0.1,"behind":17.121619,"behindMargin":7.015833},{"ndcg":64.416215,"margin":5.084473,"first":0.5,"calls":198,"asked":198,"waits":99,"reads":396,"moved":0.7,"behind":29.424706,"behindMargin":5.599936},{"ndcg":74.331566,"margin":5.290107,"first":0.5,"calls":746.4,"asked":1890,"waits":373.2,"reads":1492.8,"moved":0.7,"behind":19.509355,"behindMargin":5.26384},{"ndcg":87.441858,"margin":4.057897,"first":0.5,"calls":451.8,"asked":499.3,"waits":225.9,"reads":903.6,"moved":0.5,"behind":6.399062,"behindMargin":3.514568},{"ndcg":92.797707,"margin":2.744882,"first":0.5,"calls":641.95,"asked":733.95,"waits":324.65,"reads":1283.9,"moved":0.2,"behind":1.043213,"behindMargin":1.523493},{"ndcg":83.973478,"margin":4.364876,"first":0.65,"calls":870,"asked":870,"waits":1,"reads":1740,"moved":0.65,"behind":9.867442,"behindMargin":4.1377},{"ndcg":92.829193,"margin":2.302613,"first":0.6,"calls":4950,"asked":4950,"waits":1,"reads":9900,"moved":0.55,"behind":1.011728,"behindMargin":1.752626},{"ndcg":94.121974,"margin":1.806569,"first":0.65,"calls":4950,"asked":4950,"waits":1,"reads":9900,"moved":0.2,"behind":-0.281053,"behindMargin":1.055445},{"ndcg":93.84092,"margin":2.229716,"first":0.65,"calls":9900,"asked":9900,"waits":1,"reads":19800,"moved":0.1,"behind":0,"behindMargin":0}]},
+  "small": {"n":20,"k":5,"lists":400,"rows":[{"ndcg":50.830269,"margin":2.346173,"first":0.215,"calls":0,"asked":0,"waits":0,"reads":0,"moved":0.86,"behind":37.484841,"behindMargin":2.417804},{"ndcg":79.123484,"margin":1.795136,"first":0.57,"calls":1,"asked":1,"waits":1,"reads":20,"moved":0.0325,"behind":9.191626,"behindMargin":1.786283},{"ndcg":71.05333,"margin":2.005385,"first":0.575,"calls":38,"asked":38,"waits":19,"reads":76,"moved":0.4275,"behind":17.26178,"behindMargin":1.681785},{"ndcg":79.686455,"margin":1.758388,"first":0.575,"calls":86.085,"asked":170,"waits":43.0425,"reads":172.17,"moved":0.4275,"behind":8.628655,"behindMargin":1.389287},{"ndcg":82.745287,"margin":1.519195,"first":0.5875,"calls":96.575,"asked":111.245,"waits":48.2875,"reads":193.15,"moved":0.3875,"behind":5.569823,"behindMargin":1.158724},{"ndcg":87.54422,"margin":1.181219,"first":0.63,"calls":137.7,"asked":170.4675,"waits":69.25,"reads":275.4,"moved":0.08,"behind":0.77089,"behindMargin":0.461554},{"ndcg":86.619588,"margin":1.317533,"first":0.635,"calls":210,"asked":210,"waits":1,"reads":420,"moved":0.1575,"behind":1.695522,"behindMargin":0.778235},{"ndcg":86.167,"margin":1.283317,"first":0.6175,"calls":190,"asked":190,"waits":1,"reads":380,"moved":0.3475,"behind":2.148109,"behindMargin":0.884801},{"ndcg":87.250397,"margin":1.201388,"first":0.645,"calls":190,"asked":190,"waits":1,"reads":380,"moved":0.13,"behind":1.064713,"behindMargin":0.807627},{"ndcg":88.31511,"margin":1.14132,"first":0.6375,"calls":380,"asked":380,"waits":1,"reads":760,"moved":0.07,"behind":0,"behindMargin":0}]},
+  "kinds": [
+    {"id":"taste0","rows":[{"ndcg":84.54097,"margin":0.560497,"first":0.486,"calls":1497.656,"moved":0},{"ndcg":84.54097,"margin":0.560497,"first":0.486,"calls":494.574,"moved":0},{"ndcg":84.54097,"margin":0.560497,"first":0.486,"calls":664.639,"moved":0},{"ndcg":84.54097,"margin":0.560497,"first":0.486,"calls":9900,"moved":0}],"habits":{"right":0.851749,"clash":0,"agreeRight":0.851749,"circles":0,"clear":1},"probe":{"right":0.853832,"clash":0,"agreeRight":0.853832,"circles":0,"clear":1}},
+    {"id":"taste","rows":[{"ndcg":83.686269,"margin":0.604139,"first":0.483,"calls":1242.136,"moved":0.316},{"ndcg":84.940926,"margin":0.546356,"first":0.483,"calls":470.742,"moved":0.306},{"ndcg":84.826138,"margin":0.550917,"first":0.482,"calls":654.125,"moved":0.174},{"ndcg":84.78004,"margin":0.551174,"first":0.482,"calls":9900,"moved":0.175}],"habits":{"right":0.840611,"clash":0.150647,"agreeRight":0.901024,"circles":0,"clear":1},"probe":{"right":0.842595,"clash":0.150368,"agreeRight":0.903227,"circles":0,"clear":1}},
+    {"id":"mix","rows":[{"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":745.126,"moved":0.589},{"ndcg":85.112505,"margin":0.584746,"first":0.464,"calls":447.26,"moved":0.512},{"ndcg":91.852339,"margin":0.379721,"first":0.59,"calls":641.864,"moved":0.108},{"ndcg":93.127036,"margin":0.337592,"first":0.589,"calls":9900,"moved":0.057}],"habits":{"right":0.840762,"clash":0.171651,"agreeRight":0.911374,"circles":0.003949,"clear":0},"probe":{"right":0.843053,"clash":0.170832,"agreeRight":0.913731,"circles":0.003741,"clear":0.115}},
+    {"id":"firm","rows":[{"ndcg":67.938583,"margin":0.893186,"first":0.406,"calls":642.99,"moved":0.671},{"ndcg":85.079213,"margin":0.609637,"first":0.462,"calls":438.15,"moved":0.592},{"ndcg":95.843489,"margin":0.280464,"first":0.694,"calls":633.607,"moved":0.17},{"ndcg":98.895666,"margin":0.101849,"first":0.755,"calls":9900,"moved":0.032}],"habits":{"right":0.841232,"clash":0.150446,"agreeRight":0.901661,"circles":0.014551,"clear":0},"probe":{"right":0.843332,"clash":0.148305,"agreeRight":0.903116,"circles":0.014172,"clear":0}},
+    {"id":"order","rows":[{"ndcg":66.415653,"margin":0.894791,"first":0.4,"calls":580.658,"moved":0.691},{"ndcg":83.883758,"margin":0.644478,"first":0.46,"calls":430.37,"moved":0.632},{"ndcg":96.606474,"margin":0.259155,"first":0.718,"calls":633.041,"moved":0.174},{"ndcg":99.205765,"margin":0.07439,"first":0.779,"calls":9900,"moved":0.051}],"habits":{"right":0.841294,"clash":0.237507,"agreeRight":0.947603,"circles":0.002686,"clear":0},"probe":{"right":0.841695,"clash":0.237621,"agreeRight":0.948195,"circles":0.00267,"clear":0.195}}
+  ],
+  "scale": [
+    {"m":0,"rows":[{"ndcg":100,"margin":0,"first":1,"calls":1469.968,"moved":0},{"ndcg":100,"margin":0,"first":1,"calls":485.938,"moved":0},{"ndcg":100,"margin":0,"first":1,"calls":660.165,"moved":0},{"ndcg":100,"margin":0,"first":1,"calls":9900,"moved":0}],"habits":{"right":1,"clash":0,"agreeRight":1,"circles":0,"clear":1}},
+    {"m":0.25,"rows":[{"ndcg":97.475837,"margin":0.219525,"first":0.818,"calls":1355.994,"moved":0.114},{"ndcg":98.855847,"margin":0.106765,"first":0.818,"calls":477.3,"moved":0.113},{"ndcg":99.451296,"margin":0.053398,"first":0.835,"calls":657.421,"moved":0.043},{"ndcg":99.463822,"margin":0.052584,"first":0.837,"calls":9900,"moved":0.044}],"habits":{"right":0.956823,"clash":0.047976,"agreeRight":0.979844,"circles":0.000291,"clear":0}},
+    {"m":0.5,"rows":[{"ndcg":88.9352,"margin":0.550879,"first":0.671,"calls":1139.842,"moved":0.273},{"ndcg":95.348277,"margin":0.287415,"first":0.687,"calls":466.946,"moved":0.24},{"ndcg":97.96708,"margin":0.15624,"first":0.742,"calls":653.43,"moved":0.042},{"ndcg":98.157823,"margin":0.144688,"first":0.745,"calls":9900,"moved":0.044}],"habits":{"right":0.915204,"clash":0.093638,"agreeRight":0.9581,"circles":0.001127,"clear":0}},
+    {"m":1,"rows":[{"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":745.126,"moved":0.589},{"ndcg":85.112505,"margin":0.584746,"first":0.464,"calls":447.26,"moved":0.512},{"ndcg":91.852339,"margin":0.379721,"first":0.59,"calls":641.864,"moved":0.108},{"ndcg":93.127036,"margin":0.337592,"first":0.589,"calls":9900,"moved":0.057}],"habits":{"right":0.840762,"clash":0.171651,"agreeRight":0.911374,"circles":0.003949,"clear":0}},
+    {"m":1.5,"rows":[{"ndcg":62.45513,"margin":0.911715,"first":0.324,"calls":554.84,"moved":0.75},{"ndcg":75.633803,"margin":0.721466,"first":0.353,"calls":430.416,"moved":0.683},{"ndcg":83.748369,"margin":0.57253,"first":0.479,"calls":629.751,"moved":0.22},{"ndcg":86.091821,"margin":0.520092,"first":0.495,"calls":9900,"moved":0.032}],"habits":{"right":0.781123,"clash":0.229781,"agreeRight":0.864991,"circles":0.007198,"clear":0}},
+    {"m":2,"rows":[{"ndcg":57.955932,"margin":0.916556,"first":0.251,"calls":466.36,"moved":0.822},{"ndcg":68.615989,"margin":0.852604,"first":0.275,"calls":417.088,"moved":0.759},{"ndcg":76.264105,"margin":0.736875,"first":0.378,"calls":617.878,"moved":0.303},{"ndcg":78.896857,"margin":0.670552,"first":0.402,"calls":9900,"moved":0.022}],"habits":{"right":0.735368,"clash":0.26997,"agreeRight":0.822408,"circles":0.010157,"clear":0}}
+  ],
+  "habits": {"right":0.840762,"clash":0.171651,"agreeRight":0.911374,"circles":0.003949,"clear":0},
+  "orders": [
+    {"lean":0,"rows":[{"ndcg":79.91562,"margin":0.73428,"first":0.52,"calls":515.848},{"ndcg":79.847818,"margin":0.746296,"first":0.511,"calls":516.381},{"ndcg":79.746395,"margin":0.734273,"first":0.519,"calls":515.726},{"ndcg":75.408498,"margin":0.796077,"first":0.491,"calls":869.278},{"ndcg":86.6527,"margin":0.547057,"first":0.507,"calls":234.656},{"ndcg":86.635437,"margin":0.537126,"first":0.505,"calls":234.747},{"ndcg":86.644338,"margin":0.530609,"first":0.523,"calls":234.519},{"ndcg":86.870507,"margin":0.540826,"first":0.499,"calls":456.984},{"ndcg":92.750647,"margin":0.352252,"first":0.581,"calls":4950},{"ndcg":92.36289,"margin":0.368965,"first":0.587,"calls":4950},{"ndcg":92.646961,"margin":0.358019,"first":0.593,"calls":4950},{"ndcg":93.092089,"margin":0.341918,"first":0.599,"calls":9900}]},
+    {"lean":0.3,"rows":[{"ndcg":71.603943,"margin":0.851331,"first":0.446,"calls":382.395},{"ndcg":85.498202,"margin":0.573825,"first":0.512,"calls":637.546},{"ndcg":76.68397,"margin":0.780888,"first":0.467,"calls":479.47},{"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":745.126},{"ndcg":85.424065,"margin":0.567843,"first":0.479,"calls":224.758},{"ndcg":84.22392,"margin":0.581884,"first":0.471,"calls":241.686},{"ndcg":85.162438,"margin":0.558728,"first":0.476,"calls":232.265},{"ndcg":85.112505,"margin":0.584746,"first":0.464,"calls":447.26},{"ndcg":91.699887,"margin":0.362178,"first":0.54,"calls":4950},{"ndcg":89.75613,"margin":0.44036,"first":0.54,"calls":4950},{"ndcg":92.38808,"margin":0.351118,"first":0.561,"calls":4950},{"ndcg":93.127036,"margin":0.337592,"first":0.589,"calls":9900}]},
+    {"lean":1,"rows":[{"ndcg":57.49733,"margin":0.914833,"first":0.264,"calls":184.889},{"ndcg":82.0607,"margin":0.567054,"first":0.366,"calls":784.915},{"ndcg":62.064188,"margin":0.916228,"first":0.283,"calls":307.098},{"ndcg":57.49733,"margin":0.914833,"first":0.264,"calls":369.778},{"ndcg":70.661803,"margin":0.826458,"first":0.296,"calls":200.483},{"ndcg":66.516373,"margin":0.812915,"first":0.297,"calls":243.261},{"ndcg":71.326172,"margin":0.796467,"first":0.298,"calls":208.901},{"ndcg":70.661803,"margin":0.826458,"first":0.296,"calls":400.966},{"ndcg":77.892818,"margin":0.655604,"first":0.324,"calls":4950},{"ndcg":68.986114,"margin":0.836684,"first":0.338,"calls":4950},{"ndcg":91.409088,"margin":0.388746,"first":0.587,"calls":4950},{"ndcg":93.26999,"margin":0.335645,"first":0.62,"calls":9900}]}
+  ],
+  "equal": [
+    {"equal":0,"rows":[{"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":745.126},{"ndcg":85.112505,"margin":0.584746,"first":0.464,"calls":447.26},{"ndcg":91.852339,"margin":0.379721,"first":0.59,"calls":641.864},{"ndcg":93.127036,"margin":0.337592,"first":0.589,"calls":9900}]},
+    {"equal":0.25,"rows":[{"ndcg":64.903888,"margin":0.893398,"first":0.373,"calls":563.536},{"ndcg":80.491103,"margin":0.680492,"first":0.416,"calls":428.104},{"ndcg":91.62455,"margin":0.387724,"first":0.605,"calls":635.042},{"ndcg":93.155867,"margin":0.337375,"first":0.607,"calls":9900}]},
+    {"equal":0.5,"rows":[{"ndcg":60.082363,"margin":0.913461,"first":0.298,"calls":433.502},{"ndcg":74.582449,"margin":0.783983,"first":0.34,"calls":410.528},{"ndcg":90.357924,"margin":0.429392,"first":0.588,"calls":628.019},{"ndcg":93.32878,"margin":0.339714,"first":0.622,"calls":9900}]},
+    {"equal":1,"rows":[{"ndcg":53.88589,"margin":0.918549,"first":0.212,"calls":290.17},{"ndcg":62.801141,"margin":0.893916,"first":0.228,"calls":385.32},{"ndcg":86.227731,"margin":0.532604,"first":0.582,"calls":617.752},{"ndcg":93.291334,"margin":0.330564,"first":0.627,"calls":9900}]}
+  ],
+  "passes": [
+    {"size":1,"ndcg":59.605285,"margin":0.813593,"first":0.435,"calls":198,"asked":198},
+    {"size":2,"ndcg":64.205682,"margin":0.815716,"first":0.435,"calls":344.482,"asked":394},
+    {"size":3,"ndcg":66.929026,"margin":0.827686,"first":0.435,"calls":452.064,"asked":588},
+    {"size":5,"ndcg":69.40863,"margin":0.839097,"first":0.435,"calls":592.072,"asked":970},
+    {"size":10,"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":745.126,"asked":1890},
+    {"size":20,"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":826.972,"asked":3580}
+  ],
+  "full": [
+    {"ndcg":85.112505,"first":0.464,"calls":447.26,"asked":495.752},
+    {"ndcg":85.112505,"first":0.464,"calls":1568.284,"asked":1790.414}
+  ],
+  "climb": {"edges":[1,5,10,25,50,100],"lists":2000,"rows":[{"lists":272,"first":[235,228,186,187]},{"lists":506,"first":[347,323,313,321]},{"lists":330,"first":[138,144,193,197]},{"lists":490,"first":[131,157,276,278]},{"lists":284,"first":[39,74,149,154]},{"lists":118,"first":[13,22,53,47]}]},
+  "sizes": [
+    {"n":20,"lists":1000,"rows":[{"ndcg":84.54395,"margin":0.850927,"first":0.577,"calls":95.224},{"ndcg":87.192985,"margin":0.753235,"first":0.592,"calls":136.878},{"ndcg":91.337465,"margin":0.586128,"first":0.667,"calls":380},{"ndcg":91.420282,"margin":0.585601,"first":0.673,"calls":380}]},
+    {"n":50,"lists":1000,"rows":[{"ndcg":76.677755,"margin":0.821095,"first":0.495,"calls":324.83},{"ndcg":85.81682,"margin":0.566938,"first":0.519,"calls":276.224},{"ndcg":91.390753,"margin":0.3951,"first":0.598,"calls":528.284},{"ndcg":92.10948,"margin":0.37953,"first":0.606,"calls":2450}]},
+    {"n":100,"lists":1000,"rows":[{"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":745.126},{"ndcg":85.112505,"margin":0.584746,"first":0.464,"calls":447.26},{"ndcg":91.852339,"margin":0.379721,"first":0.59,"calls":641.864},{"ndcg":93.127036,"margin":0.337592,"first":0.589,"calls":9900}]},
+    {"n":200,"lists":400,"rows":[{"ndcg":66.092639,"margin":1.159943,"first":0.4325,"calls":1652.415},{"ndcg":81.353589,"margin":0.755002,"first":0.4575,"calls":746.03},{"ndcg":87.155412,"margin":0.570928,"first":0.57,"calls":812.5525},{"ndcg":88.511079,"margin":0.534737,"first":0.58,"calls":39800}]}
+  ],
+  "flip": [
+    [{"ndcg":48.271508,"margin":0.906637,"first":0.117,"calls":0},{"ndcg":59.605285,"margin":0.813593,"first":0.435,"calls":198},{"ndcg":71.025549,"margin":0.856909,"first":0.435,"calls":745.126},{"ndcg":85.112505,"margin":0.584746,"first":0.464,"calls":447.26},{"ndcg":91.852339,"margin":0.379721,"first":0.59,"calls":641.864},{"ndcg":93.127036,"margin":0.337592,"first":0.589,"calls":9900}],
+    [{"ndcg":0.89484,"margin":0.120377,"first":0,"calls":0},{"ndcg":18.110764,"margin":0.713779,"first":0.296,"calls":198},{"ndcg":30.823785,"margin":1.225211,"first":0.296,"calls":1013.434},{"ndcg":79.959781,"margin":0.696601,"first":0.435,"calls":540.018},{"ndcg":90.201332,"margin":0.452487,"first":0.589,"calls":677.039},{"ndcg":92.980175,"margin":0.3427,"first":0.592,"calls":9900}]
+  ],
+  "lists": [
+    {"list":0,"clean":{"ndcg":93.794092,"margin":0.22775,"first":0.651,"calls":1},"flaky":{"ndcg":90.034661,"margin":0.508089,"first":0.6105,"calls":1}},
+    {"list":0.1,"clean":{"ndcg":93.210672,"margin":0.240181,"first":0.6305,"calls":1},"flaky":{"ndcg":89.490006,"margin":0.507889,"first":0.589,"calls":1}},
+    {"list":0.2,"clean":{"ndcg":91.300307,"margin":0.282328,"first":0.58,"calls":1},"flaky":{"ndcg":87.646966,"margin":0.515361,"first":0.5425,"calls":1}},
+    {"list":0.3,"clean":{"ndcg":88.425003,"margin":0.33484,"first":0.525,"calls":1},"flaky":{"ndcg":84.977432,"margin":0.527196,"first":0.489,"calls":1}},
+    {"list":0.4,"clean":{"ndcg":84.844069,"margin":0.395279,"first":0.465,"calls":1},"flaky":{"ndcg":81.639712,"margin":0.544682,"first":0.434,"calls":1}},
+    {"list":0.5,"clean":{"ndcg":80.841365,"margin":0.446304,"first":0.414,"calls":1},"flaky":{"ndcg":77.893473,"margin":0.560372,"first":0.3855,"calls":1}},
+    {"list":0.6,"clean":{"ndcg":76.488354,"margin":0.496836,"first":0.3555,"calls":1},"flaky":{"ndcg":73.817742,"margin":0.579495,"first":0.336,"calls":1}},
+    {"list":0.8,"clean":{"ndcg":68.582319,"margin":0.558671,"first":0.2835,"calls":1},"flaky":{"ndcg":66.416487,"margin":0.604712,"first":0.266,"calls":1}},
+    {"list":1,"clean":{"ndcg":61.182907,"margin":0.614001,"first":0.219,"calls":1},"flaky":{"ndcg":59.614757,"margin":0.632768,"first":0.205,"calls":1}},
+    {"list":1.5,"clean":{"ndcg":47.968936,"margin":0.646638,"first":0.123,"calls":1},"flaky":{"ndcg":47.215391,"margin":0.65069,"first":0.1165,"calls":1}}
+  ],
+  "pool": [
+    {"size":10,"ndcg":87.55542,"margin":0.501986,"first":0.57,"calls":293.521,"waits":225.758},
+    {"size":15,"ndcg":90.898688,"margin":0.403214,"first":0.58,"calls":444.289,"waits":274.268},
+    {"size":20,"ndcg":91.852339,"margin":0.379721,"first":0.59,"calls":641.864,"waits":321.561},
+    {"size":30,"ndcg":92.566886,"margin":0.348873,"first":0.589,"calls":1177.191,"waits":409.96},
+    {"size":40,"ndcg":92.913826,"margin":0.341958,"first":0.594,"calls":1901.626,"waits":491.447}
+  ],
+  "n": 100,
+  "k": 10
+};
+// ===== RECORDED:END =====
+</script>
+
+<script>
+function showTab(name) {
+  for (const t of ["look", "und", "build"]) document.getElementById(t).classList.toggle("hidden", t !== name);
+  document.getElementById("tabLook").classList.toggle("tab-active", name === "look");
+  document.getElementById("tabUnd").classList.toggle("tab-active", name === "und");
+  document.getElementById("tabBuild").classList.toggle("tab-active", name === "build");
+  redraw();          // a hidden chart has no width, so charts are drawn when their tab opens
+}
+const el = (id) => document.getElementById(id);
+function table(id, head, rows) {
+  el(id).innerHTML =
+    "<tr>" + head.map((h) => "<th>" + h + "</th>").join("") + "</tr>" +
+    rows.map((r) => "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + ">" +
+      r.cells.map((c, i) => "<td" + (i === 0 ? ' class="txt"' : "") + ">" + c + "</td>").join("") + "</tr>").join("");
+}
+
+// ------------------------------------------------------- number formats
+const R = RECORDED, K = R.k, N = R.n;
+const num = (x, d = 1) => x.toFixed(d);
+const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+const commas = (x) => Math.round(x).toLocaleString("en-US");
+const say = (id, html) => { el(id).innerHTML = html; };
+
+// ------------------------------------------------ slow work, in slices
+// Runs a generator a few milliseconds at a time, so the page never freezes.
+function inSlices(steps, stillWanted = () => true) {
+  return new Promise((resolve) => {
+    const go = () => {
+      const until = performance.now() + 14;
+      while (performance.now() < until) {
+        if (!stillWanted()) return resolve(null);
+        const s = steps.next();
+        if (s.done) return resolve(s.value);
+      }
+      setTimeout(go, 0);
+    };
+    go();
+  });
+}
+
+// ============================================================== LOOK
+// The demo list. I invented these passages and the usefulness of each one.
+const QUERY = "how do I get a coffee stain out of a white cotton shirt";
+const DEMO = [
+  [2.0, "Blot the stain, rinse it from the back with cold water, rub in liquid detergent, wait ten minutes, then wash."],
+  [1.5, "For a dried coffee mark, soak the shirt in cold water and detergent for half an hour before washing."],
+  [1.2, "Check that the stain has gone before you tumble dry, because heat sets what is left."],
+  [0.8, "Dab drink stains on cotton with a cloth dipped in white vinegar and water."],
+  [0.5, "Use oxygen bleach on white cotton, and test it on a hidden seam first."],
+  [0.2, "Red wine on a tablecloth: cover it with salt, then rinse with cold water."],
+  [-0.1, "Cotton shrinks most in its first hot wash, so buy one size up."],
+  [-0.4, "Our laundry service collects on weekdays and returns shirts within two days."],
+  [-0.7, "Coffee tastes bitter when the water is too hot or the grind is too fine."],
+  [-1.0, "A white shirt goes with almost any suit."],
+  [-1.4, "The coffee shop on the corner opens at seven and closes at four."],
+  [-1.8, "Wood stain colours the grain without hiding it."]
+];
+const USEFUL = DEMO.map((d) => d[0]), M = DEMO.length;
+const HOW = { slide: "sliding window", heap: "heapsort, stopped early", settle: "sort, then settle", pairs: "all pairs" };
+const LOOK = { shown: Infinity, run: null, ticket: 0 };
+
+function settings() {
+  const v = (id) => Number(el(id).value) / 10;
+  return {
+    plan: { how: el("selHow").value, orders: el("selOrders").value }, k: Number(el("inK").value),
+    seed: Math.max(1, Math.floor(Number(el("inSeed").value)) || 1),
+    judge: { ...ENGINE.JUDGE, lean: v("inLean"), taste: v("inTaste"), firm: v("inFirm"), order: v("inOrder"), equal: v("inEqual") }
+  };
+}
+// The same loop as ENGINE.rankOnce, but it writes down every comparison.
+function replay(list, s) {
+  const desk = ENGINE.makeDesk(list, s.judge, list.start), steps = ENGINE.stepsFor(s.plan.how, list.start, s.k), log = [];
+  const full = (part) => part.concat(list.start.filter((p) => !part.includes(p)));
+  let st = steps.next();
+  while (!st.done) {
+    const { pairs, order, top, heap, careful } = st.value, orders = ENGINE.ordersFor(s.plan.orders, st.value);
+    const points = new Map((order || []).map((p) => [p, 0]));
+    const answers = pairs.map(([p, q]) => {
+      const before = desk.calls, seen = order ? (careful ? order.slice().sort((a, b) => points.get(b) - points.get(a)) : order.slice()) : top.concat(heap);
+      const said = [], asked = desk.prompt;
+      desk.prompt = (a, b) => { const r = asked(a, b); said.push([a, b, r]); return r; };
+      const answer = desk.compare(p, q, orders);
+      desk.prompt = asked;
+      if (careful) { points.set(p, points.get(p) + (1 + answer) / 2); points.set(q, points.get(q) + (1 - answer) / 2); }
+      log.push({ p, q, answer, said, fresh: desk.calls - before, calls: desk.calls, asked: desk.asked, order: full(seen), careful: !!careful });
+      return answer;
+    });
+    st = steps.next(answers);
+  }
+  return { log, order: st.value, calls: desk.calls, asked: desk.asked };
+}
+
+function drawLook() {
+  const s = settings(), list = ENGINE.makeList(M, s.seed, USEFUL), run = replay(list, s), total = run.log.length;
+  const shown = Math.min(LOOK.shown, total), done = shown === total, last = shown ? run.log[shown - 1] : null;
+  const order = done ? run.order : run.log[shown].order, grade = (p) => ENGINE.gradeOf(p, M);
+  LOOK.run = { s, run, shown };
+  el("lblK").textContent = "PLACES WANTED " + s.k;
+  for (const [id, name, v] of [["lblLean", "LEANS TO A", s.judge.lean], ["lblTaste", "ABOUT A PASSAGE", s.judge.taste], ["lblFirm", "ABOUT A PAIR", s.judge.firm],
+    ["lblOrder", "ABOUT ONE PROMPT", s.judge.order], ["lblEqual", "SAYS EQUAL WITHIN", s.judge.equal]]) el(id).textContent = name + " " + v.toFixed(1);
+
+  // how good is one answer from this judge, on these twelve passages? Exact, not sampled.
+  let right = 0;
+  for (let i = 0; i < M; i++) for (let j = i + 1; j < M; j++) for (const f of [true, false]) right += ENGINE.chanceRight(USEFUL[i] - USEFUL[j], s.judge, f);
+  say("rightLine", "With these mistakes, one prompt names the better passage <b>" + pct(right / (M * (M - 1)), 0) + "</b> of the time, averaged over every pair of the twelve. " +
+    "Two equally good passages: it picks the one shown first " + pct(ENGINE.chanceRight(0, s.judge, true), 0) + " of the time.");
+
+  // --- the list
+  const asking = last && !done ? [last.p, last.q] : [];
+  say("plist", order.map((p, i) => '<li class="prow' + (i < s.k ? " in" : "") + (i === s.k - 1 ? " edge" : "") + (asking.includes(p) ? " ask" : "") + '"><span class="at">' + (i + 1) +
+    "</span><span>" + (asking.includes(p) ? '<span class="ab">' + (last.said[0][0] === p ? "A" : "B") + "</span>" : "") + DEMO[p][1] +
+    '</span><span class="use" title="true place ' + (p + 1) + ", grade " + grade(p) + '"><b>' + (p + 1) + '</b><i style="width:' + Math.round(4 + 42 * (USEFUL[p] + 1.8) / 3.8) + 'px"></i></span></li>').join(""));
+
+  // --- the question just asked
+  const word = (r) => (r > 0 ? "Passage A" : r < 0 ? "Passage B" : "Equal");
+  if (last) {
+    const [a, b] = last.said[0];
+    el("promptBox").textContent = ENGINE.buildPrompt(QUERY, DEMO[a][1], DEMO[b][1]);
+    const two = last.said[1];
+    say("replyLine", "Reply: <b>" + word(last.said[0][2]) + "</b>." + (two ? " Asked again with A and B swapped: <b>" + word(two[2]) + "</b>, which is " +
+      (two[2] === 0 ? "no choice" : "the passage that was " + (two[2] > 0 ? "B" : "A") + " the first time") + ". " : " ") +
+      (last.answer === 0 ? (two && last.said[0][2] !== 0 && two[2] !== 0 ? "The two replies conflict, so this is a tie." : "No clear winner, so this is a tie.")
+        : "Passage " + ((last.answer > 0 ? last.p : last.q) + 1) + " beats passage " + ((last.answer > 0 ? last.q : last.p) + 1) + (last.answer > 0 === last.p < last.q ? ", which is right." : ", which is <b>wrong</b>.")) +
+      (last.fresh === 0 ? " Both had been asked before, so nothing was sent.".replace("Both", two ? "Both prompts" : "This prompt") : ""));
+  } else {
+    el("promptBox").textContent = "(nothing asked yet)";
+    say("replyLine", "The list on the left is the starting order, as a rough search would return it.");
+  }
+
+  // --- who beat whom
+  const cell = {};
+  run.log.slice(0, shown).forEach((e) => { cell[Math.min(e.p, e.q) + "," + Math.max(e.p, e.q)] = e.answer === 0 ? "t" : e.answer > 0 === e.p < e.q ? "r" : "w"; });
+  const mark = { r: "", w: "&times;", t: "=" }, now = last ? Math.min(last.p, last.q) + "," + Math.max(last.p, last.q) : "";
+  let g = "<span></span>" + DEMO.map((_, j) => "<span>" + (j + 1) + "</span>").join("");
+  for (let i = 0; i < M; i++) {
+    g += "<span>" + (i + 1) + "</span>";
+    for (let j = 0; j < M; j++) { const c = cell[i + "," + j]; g += j <= i ? '<i class="x"></i>' : '<i class="' + (c || "") + (now === i + "," + j && !done ? " now" : "") + '" title="passage ' + (i + 1) + " against passage " + (j + 1) + '">' + (c ? mark[c] : "") + "</i>"; }
+  }
+  const tally = Object.values(cell), c = (x) => tally.filter((y) => y === x).length;
+  say("grid", g);
+  el("grid").setAttribute("aria-label", tally.length + " of 66 pairs compared: " + c("r") + " right, " + c("w") + " wrong, " + c("t") + " tied.");
+  say("gridNote", "<b>" + tally.length + "</b> of the 66 pairs compared so far: " + c("r") + " right, " + c("w") + " wrong, " + c("t") + " tied.");
+
+  // --- the tiles
+  const calls = last ? last.calls : 0, asked = last ? last.asked : 0, best = order.indexOf(0) + 1, score = ENGINE.ndcg(order, s.k);
+  el("tCalls").textContent = calls;
+  el("tCallsN").textContent = done ? "all pairs in both orders would send 132" : "still going";
+  el("tMemo").textContent = asked - calls;
+  el("tMemoN").textContent = "questions that came up again";
+  el("tBest").textContent = best;
+  el("tBestN").textContent = best === 1 ? "on top, where it belongs" : best <= s.k ? "inside the places wanted" : "missed: outside the places wanted";
+  el("lblScore").textContent = "SCORE OF THE TOP " + s.k;
+  el("tScore").textContent = num(score);
+  el("tScoreN").textContent = "out of 100; the starting order scores " + num(ENGINE.ndcg(list.start, s.k));
+  const phase = !done && shown < total && run.log[shown].careful && s.plan.how === "settle" ? "Settling the shortlist. " : "";
+  el("stepNote").textContent = done ? "Finished after " + total + " comparisons." : phase + shown + " of " + total + " comparisons made.";
+  el("btnStep").textContent = done ? "Step through it, one question at a time" : "Ask the next question";
+  averages(s);
+}
+
+// The table under the demo: the same settings, many fresh judges.
+const RUNS = 400;
+async function averages(s) {
+  const mine = ++LOOK.ticket, plans = Object.keys(HOW).map((how) => ({ how, orders: s.plan.orders }));
+  el("lookNote").textContent = "Running " + RUNS + " judges…";
+  await new Promise((r) => setTimeout(r, 120));          // let a slider settle first
+  const rows = await inSlices(ENGINE.study({ n: M, k: s.k, judge: s.judge, plans, lists: RUNS, useful: USEFUL }), () => mine === LOOK.ticket);
+  if (!rows) return;
+  table("tLook", ["method", "prompts sent", "waits", "score of the top " + s.k, "best passage first"], rows.map((r, i) => ({
+    cls: plans[i].how === s.plan.how ? "here" : "", cells: [HOW[plans[i].how], num(r.calls), num(r.waits), num(r.ndcg) + ' <span class="ci">&plusmn; ' + num(r.margin) + "</span>", pct(r.first, 0)] })));
+  el("lookNote").innerHTML = "The same twelve passages, with judges and starting orders from seeds 1 to " + RUNS + ". A wait is a moment when the method cannot go on until an answer is back. " +
+    "&plusmn; is a 95% margin on the average.";
+}
+const again = () => { LOOK.shown = Infinity; drawLook(); };
+for (const id of ["selHow", "selOrders", "inK", "inLean", "inTaste", "inFirm", "inOrder", "inEqual", "inSeed"]) el(id).addEventListener("input", again);
+el("btnNew").addEventListener("click", () => { el("inSeed").value = settings().seed + 1; again(); });
+el("btnRun").addEventListener("click", again);
+el("btnStep").addEventListener("click", () => {
+  LOOK.shown = LOOK.run.shown === LOOK.run.run.log.length ? 0 : LOOK.run.shown + 1;
+  drawLook();
+});
+el("btnFool").addEventListener("click", async () => {
+  const s = settings(), mine = LOOK.ticket;
+  function* search() {
+    for (let i = 1; i <= 2000; i++) {
+      if (ENGINE.rankOnce(ENGINE.makeList(M, s.seed + i, USEFUL), s.judge, s.plan, s.k).order.indexOf(0) >= s.k) return s.seed + i;
+      yield i;
+    }
+    return 0;
+  }
+  const found = await inSlices(search(), () => mine === LOOK.ticket);      // null: a control was moved meanwhile
+  if (found) { el("inSeed").value = found; again(); }
+  if (found === 0) el("stepNote").textContent = "None of the next 2,000 judges pushes the best passage out of the top " + s.k + ".";
+});
+</script>
+
+<script>
+// --------------------------------------------------------------- charts
+// o: { height, right, x: [lo, hi], log, xTicks, xFmt, xTitle, y: [lo, hi], yTicks, levels, lines, dots, label }
+// Every point can be hovered or touched; the same numbers are in the table beside the chart.
+function plot(id, o) {
+  const box = el(id), W = box.clientWidth;
+  if (!W) return;
+  const H = o.height || 280, L = 34, RIGHT = o.right || 16, T = 14, BOT = 38, f = o.log ? Math.log10 : (v) => v;
+  const X = (v) => L + (W - L - RIGHT) * (f(v) - f(o.x[0])) / (f(o.x[1]) - f(o.x[0])), Y = (v) => T + (H - T - BOT) * (o.y[1] - v) / (o.y[1] - o.y[0]);
+  let g = "";
+  for (const v of o.yTicks) g += '<line x1="' + L + '" x2="' + (W - RIGHT) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7e7e7"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+  for (const v of o.xTicks) g += '<text x="' + X(v) + '" y="' + (H - BOT + 16) + '" text-anchor="middle">' + o.xFmt(v) + "</text>";
+  g += '<text x="' + (L + (W - L - RIGHT) / 2) + '" y="' + (H - 4) + '" text-anchor="middle">' + o.xTitle + "</text>";
+  for (const v of o.levels || []) g += '<line x1="' + L + '" x2="' + (W - RIGHT) + '" y1="' + Y(v.y) + '" y2="' + Y(v.y) + '" stroke="#64748b"/><text x="' + (W - RIGHT - 2) + '" y="' + (Y(v.y) + (v.below ? 14 : -5)) + '" text-anchor="end" class="end halo">' + v.name + "</text>";
+  for (const s of o.lines || []) {
+    g += '<path d="M' + s.points.map((p) => X(p[0]) + " " + Y(p[1])).join("L") + '" fill="none" stroke="' + s.colour + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    for (const p of s.points) g += '<circle cx="' + X(p[0]) + '" cy="' + Y(p[1]) + '" r="4" fill="' + s.colour + '" stroke="#fff" stroke-width="2"/>';
+  }
+  for (const d of o.dots || []) g += '<circle cx="' + X(d.x) + '" cy="' + Y(d.y) + '" r="9" fill="' + (d.strong ? "#b45309" : "#475569") + '" stroke="#fff" stroke-width="2"/><text x="' + X(d.x) + '" y="' + (Y(d.y) + 4) + '" text-anchor="middle" style="fill:#fff;font-weight:800">' + d.mark + "</text>";
+  box.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="' + o.label + '">' + g + '</svg><div class="tip" hidden></div>';
+  const svg = box.firstChild, tip = box.lastChild;
+  const spots = (o.dots || []).map((d) => ({ x: X(d.x), y: Y(d.y), text: d.tip })).concat(...(o.lines || []).map((s) => s.points.map((p) => ({ x: X(p[0]), y: Y(p[1]), text: p[2] }))));
+  const move = (ev) => {
+    const b = svg.getBoundingClientRect(), mx = ev.clientX - b.left, my = ev.clientY - b.top;
+    const near = spots.map((s) => [Math.hypot(s.x - mx, s.y - my), s]).sort((p, q) => p[0] - q[0])[0];
+    tip.hidden = !near || near[0] > 30;
+    if (tip.hidden) return;
+    tip.innerHTML = near[1].text;
+    tip.style.left = Math.max(0, Math.min(W - 180, near[1].x + (near[1].x > W / 2 ? -188 : 14))) + "px";
+    tip.style.top = Math.max(0, Math.min(H - 70, near[1].y - 20)) + "px";
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; });
+}
+
+// ======================================================== UNDERSTAND
+const ci = (r) => num(r.ndcg) + ' <span class="ci">&plusmn; ' + num(r.margin) + "</span>";
+const NAMES = ["starting order, no judge", "one list reply", "sliding window, 1 pass", "sliding window, 10 passes", "heapsort, stopped at 10", "sort to 20, then settle",
+  "settle the first 30, no sorting", "all pairs, asked once, higher first", "all pairs, asked once, coin picks A", "all pairs, asked both ways"];
+const [START, LIST, SLIDE1, SLIDE, HEAP, SETTLE, FIRST, HIGHER, COIN, PAIRS] = R.main.rows;
+say("h1a", commas(PAIRS.calls)); say("h1b", num(PAIRS.ndcg)); say("h1c", commas(SETTLE.calls)); say("h1d", num(SETTLE.ndcg));
+
+table("tPaper", ["method", "how it asks", "TREC-DL 2019", "TREC-DL 2020"], [
+  { cells: ["BM25 keyword search", "the starting order", "50.58", "47.96"] },
+  { cells: ["RankGPT with gpt-3.5-turbo", "lists", "65.80", "62.91"] },
+  { cells: ["RankGPT with gpt-4", "lists", "75.59", "70.56"] },
+  { cells: ["PRP, all pairs", "pairs", "72.42", "70.68"] },
+  { cells: ["PRP, heapsort", "pairs", "71.88", "69.43"] },
+  { cells: ["PRP, sliding window, 10 passes", "pairs", "72.65", "70.46"] }
+]);
+
+{
+  const J = ENGINE.JUDGE;
+  table("tJudge", ["mistake", "size", "what it does", "does swapping A and B help?"], [
+    { cells: ["leans to A", J.lean, "adds to whichever passage is shown first", "yes, it changes sides"] },
+    { cells: ["about a passage", J.taste, "over- or underrates one passage in every question", "no"] },
+    { cells: ["about a pair", J.firm, "gets one pair wrong, whichever way you ask", "no"] },
+    { cells: ["about one prompt", J.order, "belongs to one wording, so it is drawn again after a swap", "partly"] }
+  ]);
+  const H = R.habits;
+  say("judgeNote", "With these sizes, one prompt names the better of two random passages <b>" + pct(H.right) + "</b> of the time. Asked both ways, the two replies conflict on " + pct(H.clash) +
+    " of pairs. When they agree, they are right " + pct(H.agreeRight) + " of the time. Measured on every pair of 200 lists of 100.");
+}
+
+{
+  const rows = [["the perfect order", [0, 1, 2, 3, 4]], ["first and second swapped", [1, 0, 2, 3, 4]], ["the best passage in fifth place", [1, 2, 3, 4, 0]],
+    ["the best passage missing", [1, 2, 3, 4, 5]], ["five worthless passages", [6, 7, 8, 9, 10]]];
+  const fill = (top) => top.concat(Array.from({ length: 20 }, (_, i) => i).filter((i) => !top.includes(i)));
+  table("tScoring", ["first five places", "their grades", "score"], rows.map(([name, top]) => ({ cells: [name, top.map((p) => ENGINE.gradeOf(p, 20)).join(", "), num(ENGINE.ndcg(fill(top), 5))] })));
+  say("scoringNote", "A place counts 1 divided by the base-2 logarithm of the place plus one: " + [1, 2, 3, 4, 5].map((i) => num(1 / Math.log2(i + 1), 2)).join(", ") + " for the first five.");
+}
+
+{
+  table("tSizes", ["passages", "pairs", "prompts, both ways", "score, all pairs", "prompts, sort then settle", "score, sort then settle"], R.sizes.map((s) => ({ cls: s.n === N ? "here" : "",
+    cells: [s.n, commas(s.n * (s.n - 1) / 2), commas(s.rows[3].calls), ci(s.rows[3]), commas(s.rows[2].calls), ci(s.rows[2])] })));
+  const a = R.sizes[0], d = R.sizes[3];
+  say("sizesNote", "Top 10 of each list, 1,000 lists per row (" + d.lists + " for 200 passages); &plusmn; is a 95% margin. The last two columns are the method from step 8. At " + a.n + " passages it is the same as all pairs, because its shortlist is the whole list. " +
+    "At " + d.n + " it needs " + commas(d.rows[2].calls) + " prompts instead of " + commas(d.rows[3].calls) + ".");
+}
+
+{
+  const [stop, all] = R.full;
+  table("tHeap", ["heapsort on 100 passages", "questions asked", "different prompts", "score", "best passage first"], [["sort the whole list", all], ["stop at ten", stop]].map(([name, r]) => ({
+    cells: [name, commas(r.asked), commas(r.calls), num(r.ndcg), pct(r.first)] })));
+  say("heapNote", "Averages over 1,000 lists, each pair asked both ways. Stopping early sends <b>" + pct(1 - stop.calls / all.calls, 0) + "</b> fewer prompts for the same first ten. The best passage comes out first only " + pct(stop.first) +
+    " of the time, against " + pct(R.kinds[2].rows[3].first) + " for all pairs on the same lists.");
+}
+
+{
+  el("climb95").textContent = pct(0.95 ** 59);
+  table("tPasses", ["passes", "questions asked", "different prompts", "score", "best passage first"], R.passes.map((p) => ({ cls: p.size === 10 ? "here" : "",
+    cells: [p.size, commas(p.asked), commas(p.calls), ci(p), pct(p.first)] })));
+  const ten = R.passes[4];
+  say("passesNote", "1,000 lists, asked both ways. Ten passes ask " + commas(ten.asked) + " questions, but only " + commas(ten.calls) + " are different, so storing the answers saves <b>" + pct(1 - ten.calls / ten.asked, 0) +
+    "</b>. First place never changes after the first pass. The paper&rsquo;s Table 6 shows the same: its score for first place alone is 78.29 after 1, 2, 3 and 10 passes. Passes beyond the tenth cannot change the top ten.");
+  const e = R.climb.edges;
+  table("tClimb", ["the best passage starts in place", "lists", "sliding window", "heapsort", "sort, then settle", "all pairs"], R.climb.rows.map((r, i) => ({
+    cells: [(i ? e[i - 1] + 1 : 1) + (e[i] - (i ? e[i - 1] : 0) > 1 ? " to " + e[i] : ""), r.lists].concat(r.first.map((f) => pct(f / r.lists, 0))) })));
+  const top = R.climb.rows[0], low = R.climb.rows[5], f = (r, i) => pct(r.first[i] / r.lists, 0);
+  say("climbNote", "How often the best passage comes out first, by where it started, over " + commas(R.climb.lists) + " lists. If it starts first, the sliding window keeps it there " + f(top, 0) + " of the time, more often than all pairs (" + f(top, 3) +
+    "). If it starts in the bottom half, the sliding window gets it to first place " + f(low, 0) + " of the time and all pairs " + f(low, 3) + ".");
+}
+
+{
+  const how = { slide: "sliding window", heap: "heapsort", pairs: "all pairs" }, ask = { higher: "once, higher first", lower: "once, lower first", coin: "once, coin picks A", both: "both ways" };
+  const keys = Object.keys(how).flatMap((h) => Object.keys(ask).map((a) => [h, a])), at = (h, a, i) => R.orders[i].rows[keys.findIndex((x) => x[0] === h && x[1] === a)];
+  table("tOrders", ["method, and how each pair is asked", "prompts", "score, no lean", "score, lean 0.3", "score, lean 1"], keys.map(([h, a]) => ({ cls: a === "both" ? "here" : "",
+    cells: [how[h] + ", " + ask[a], commas(at(h, a, 1).calls), ci(at(h, a, 0)), ci(at(h, a, 1)), ci(at(h, a, 2))] })));
+  say("ordersNote", "1,000 lists; prompts are for a lean of 0.3. &ldquo;Higher&rdquo; and &ldquo;lower&rdquo; are places in the starting order. All pairs: with a lean of 1, asking once with the higher passage first scores " + num(at("pairs", "higher", 2).ndcg) + " and asking both ways " + num(at("pairs", "both", 2).ndcg) +
+    ". If you can afford only one prompt per pair, let a coin decide who is A: that scores " + num(at("pairs", "coin", 2).ndcg) + ". Heapsort: both ways scores " + num(at("heap", "both", 1).ndcg) + " for " + commas(at("heap", "both", 1).calls) +
+    " prompts, and asking once scores " + num(at("heap", "higher", 1).ndcg) + " for " + commas(at("heap", "higher", 1).calls) + ". Showing the lower passage first helps the sliding window here, because the lean then pushes climbers up. I would not build on a bias like that.");
+  table("tEqual", ["says equal when closer than", "sliding window", "heapsort", "sort, then settle", "all pairs"], R.equal.map((q) => ({ cells: [q.equal === 0 ? "never says equal" : q.equal].concat(q.rows.map(ci)) })));
+  const q0 = R.equal[0].rows, q5 = R.equal[2].rows;
+  say("equalNote", "Lean back at 0.3. With an &ldquo;equal&rdquo; zone of 0.5, heapsort falls from " + num(q0[1].ndcg) + " to " + num(q5[1].ndcg) + " and the sliding window from " + num(q0[0].ndcg) + " to " + num(q5[0].ndcg) + ". All pairs goes from " + num(q0[3].ndcg) + " to " + num(q5[3].ndcg) + ", which is inside the margin.");
+}
+
+{
+  table("tMain", ["method", "prompts", "score", "best passage first", "waits", "passages read"], R.main.rows.map((r, i) => ({ cls: i === 5 ? "here" : "",
+    cells: [(i ? "<b>" + i + "</b> &nbsp;" : "") + NAMES[i], commas(r.calls), ci(r), pct(r.first), commas(r.waits), commas(r.reads)] })));
+  say("mainNote", "Averages over the same " + commas(R.main.lists) + " lists of 100 passages, seeds 1 to " + commas(R.main.lists) + ". Tables from 1,000 lists can differ in the last digit. Methods 2, 3, 4 and 6 ask both ways, as the paper does. Method 5 asks once while it sorts and both ways while it settles. In the chart, 7 is hidden behind 8. Method 5 sends <b>" + pct(SETTLE.calls / PAIRS.calls) +
+    "</b> of the prompts of method 9 and ends " + num(SETTLE.behind, 2) + " points lower (&plusmn; " + num(SETTLE.behindMargin, 2) + ", compared list by list). Method 6 is the control: it also settles a shortlist, but takes the first 30 as they come. It sends more prompts and scores " + num(FIRST.ndcg) +
+    ", so the sort is what does the work. A wait is a moment when the method cannot go on until an answer is back. All pairs waits once and method 5 about " + commas(SETTLE.waits) + " times, so it is cheaper and slower.");
+  table("tPool", ["shortlist", "prompts", "waits", "score"], R.pool.map((p) => ({ cls: p.size === 20 ? "here" : "", cells: [p.size, commas(p.calls), commas(p.waits), ci(p)] })));
+  say("poolNote", "The length of the shortlist for a top ten, 1,000 lists. A shortlist of ten cannot win back a passage the sort has lost, so give it room.");
+}
+const DOTS = R.main.rows.map((r, i) => ({ x: r.calls, y: r.ndcg, mark: String(i), strong: i === 5, tip: "<b>" + NAMES[i] + "</b><div>" + commas(r.calls) + (r.calls === 1 ? " prompt" : " prompts") + "</div><div>score " + num(r.ndcg) + "</div>" })).slice(1);
+function costChart() {
+  plot("chCost", { height: 300, log: true, x: [0.7, 14000], xTicks: [1, 10, 100, 1000, 10000], xFmt: commas, xTitle: "prompts sent, each step is ten times more", y: [45, 100], yTicks: [50, 60, 70, 80, 90, 100],
+    levels: [{ y: START.ndcg, name: "starting order" }], dots: DOTS, label: "Score against prompts sent for nine methods. The numbers in the circles are the row numbers of the table below." });
+}
+
+{
+  const kind = { taste0: "about passages only, no lean", taste: "about passages only", mix: "the mix from step 2", firm: "about pairs only", order: "about single prompts only" };
+  table("tKinds", ["the judge is wrong", "one prompt is right", "replies conflict", "sliding window", "heapsort", "sort, then settle", "all pairs"], R.kinds.map((k) => ({ cls: k.id === "mix" ? "here" : "",
+    cells: [kind[k.id], pct(k.habits.right), pct(k.habits.clash)].concat(k.rows.map(ci)) })));
+  const [a, , , d] = R.kinds;
+  say("kindsNote", "1,000 lists. In the first row all four methods return the same ten passages in the same order on every list, for " + commas(a.rows[1].calls) + " prompts (heapsort) or " + commas(a.rows[3].calls) + " (all pairs). When the mistakes are about pairs, heapsort scores " + num(d.rows[1].ndcg) + " and all pairs " + num(d.rows[3].ndcg) + ".");
+  table("tScale", ["size of every mistake", "one prompt is right", "sliding window", "heapsort", "sort, then settle", "all pairs"], R.scale.map((s) => ({ cls: s.m === 1 ? "here" : "",
+    cells: ["&times; " + s.m, pct(s.habits.right)].concat(s.rows.map(ci)) })));
+  const half = R.scale[2], gap = (i) => num(R.scale[i].rows[3].ndcg - R.scale[i].rows[1].ndcg);
+  say("scaleNote", "The same mix, with all four mistakes made smaller or larger. When one prompt is right " + pct(half.habits.right, 0) + " of the time, sorting then settling is " + num(half.rows[3].ndcg - half.rows[2].ndcg) + " points behind all pairs and plain heapsort " + num(half.rows[3].ndcg - half.rows[1].ndcg) + ". A better judge leaves less to gain. The gap between heapsort and all pairs is " + gap(4) + " points at &times; 1.5 and " + gap(1) + " at &times; 0.25. Beyond &times; 1.5 it stops growing, because all pairs suffers as well.");
+}
+
+// Three passages in a circle: A beats B, B beats C, C beats A.
+const beatsInCircle = (p, q) => ((q - p + 3) % 3 === 1 ? 1 : -1);
+function answerWith(steps, better) {                // drive a method with any answer function
+  let s = steps.next();
+  while (!s.done) s = steps.next(s.value.pairs.map(([p, q]) => better(p, q)));
+  return s.value;
+}
+const SIX = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+{
+  const abc = (p) => "ABC"[p], E = ENGINE;
+  table("tCircle", ["starting order", "sliding window, 1 pass", "heapsort", "all pairs"], SIX.map((s) => ({
+    cells: [s.map(abc).join(", "), abc(answerWith(E.slideUp(s, 1), beatsInCircle)[0]), abc(answerWith(E.heapTop(s, 1), beatsInCircle)[0]), abc(answerWith(E.allPairs(s), beatsInCircle)[0])] })));
+  say("circleNote", "Who comes first when A beats B, B beats C and C beats A. In all pairs each of them has one win, so the starting order decides. In my lists a circle is not rare: with the mix of mistakes from step 2, " +
+    pct(R.habits.circles, 2) + " of all groups of three passages form one, which is about " + commas(R.habits.circles * 161700) + " circles in every list of 100.");
+  const paper = { 1: ["57.58", "26.04"], 2: ["72.65", "64.84"], 5: ["72.42", "72.40"] }, name = ["starting order, no judge", "sliding window, 1 pass", "sliding window, 10 passes", "heapsort, stopped at 10", "sort to 20, then settle", "all pairs, asked both ways"];
+  table("tFlip", ["method", "normal start", "upside down", "the paper, normal", "the paper, upside down"], name.map((w, i) => ({
+    cells: [w, ci(R.flip[0][i]), ci(R.flip[1][i])].concat(paper[i] || ["&mdash;", "&mdash;"]) })));
+  say("flipNote", "1,000 lists. The paper&rsquo;s numbers are NDCG@10 from its Table 4 (FLAN-UL2, TREC-DL 2019). Part of the pattern is the same: all pairs hardly notices, and a single sliding pass collapses. The ten passes differ. In the paper they win most of the loss back, and in my simulation they do not. " +
+    "A milder test uses a second starting order that is as good as the first. Then first place goes to a different passage in " + pct(SLIDE.moved, 0) + " of lists for the sliding window, " + pct(HEAP.moved, 0) + " for heapsort, " + pct(SETTLE.moved, 0) + " for sort-then-settle and " + pct(PAIRS.moved, 0) + " for all pairs.");
+}
+
+// Where a falling line of points crosses a level, by straight lines between points.
+function crossing(points, level) {
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+    if (y0 >= level && y1 < level) return x0 + (x1 - x0) * (y0 - level) / (y0 - y1);
+  }
+  return null;
+}
+const CLEAN = R.lists.map((l) => [l.list, l.clean.ndcg]), FLAKY = R.lists.map((l) => [l.list, l.flaky.ndcg]);
+{
+  const need = (r) => [CLEAN, FLAKY].map((line) => crossing(line, r.ndcg)).map((x) => (x === null ? "not possible" : "under " + num(x, 2)));
+  table("tList", ["to match", "its score", "extra error, always complete", "extra error, 5% gaps and 5% unreadable"], [["heapsort, stopped at 10", HEAP], ["sort to 20, then settle", SETTLE], ["all pairs, asked both ways", PAIRS]].map(([w, r]) => ({ cells: [w, num(r.ndcg)].concat(need(r)) })));
+  say("listNote", "2,000 lists per point. The blue line is the complete reply, the orange line the one with gaps. The extra error is on the usefulness of each passage, on the same scale as step 2, and comes on top of the judge&rsquo;s wrong opinions about passages (0.3), which a list reply shares. With the gaps and unreadable replies, even a list reply with no extra error scores " + num(FLAKY[0][1]) +
+    ". There is one more cost to weigh. A list reply reads " + commas(LIST.reads) + " passages, sort-then-settle reads " + commas(SETTLE.reads) + ", and all pairs reads " + commas(PAIRS.reads) + ".");
+}
+function listChart() {
+  const tip = (name) => ([x, y]) => [x, y, "<b>" + name + "</b><div>extra error " + x + "</div><div>score " + num(y) + "</div>"];
+  plot("chList", { height: 290, x: [0, 1.5], xTicks: [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], xFmt: String, xTitle: "extra error of the list reply, per passage", y: [45, 100], yTicks: [50, 60, 70, 80, 90, 100],
+    levels: [{ y: PAIRS.ndcg, name: "all pairs" }, { y: HEAP.ndcg, name: "heapsort" }], label: "Score of one list reply as its error grows, for a reply that is always complete and one with gaps, against all pairs and heapsort.",
+    lines: [{ colour: "#257de0", points: CLEAN.map(tip("always complete")) }, { colour: "#f47230", points: FLAKY.map(tip("gaps and unreadable replies")) }] });
+}
+{
+  const by = (id) => R.kinds.find((k) => k.id === id).probe, per = (p) => num(p.circles * 1140);
+  say("probeNote", "How that test does here, on 1,000 lists of 20 per judge: wrong about passages only, never a circle. Wrong about pairs only, " + per(by("firm")) + " circles per list and never zero. The mix, " + per(by("mix")) +
+    " per list, and none at all in " + pct(by("mix").clear, 0) + " of lists. So one list without a circle is a hint and not proof. Try a few.");
+}
+function redraw() { costChart(); listChart(); }
+let resizeTimer = 0;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(redraw, 120); });
+</script>
+
+<script>
+// ============================================================= BUILD
+// The code boxes print the functions this page is running, with the outer
+// indentation removed. Nothing is retyped.
+const src = (f) => String(f).replace(/\n {2}/g, "\n");
+const show = (id, ...parts) => { el(id).textContent = parts.join("\n\n"); };
+show("code1", ENGINE.buildPrompt(QUERY, DEMO[1][1], DEMO[8][1]));
+show("code2", src(ENGINE.readChoice));
+show("code3", src(ENGINE.allPairs));
+show("code4", src(ENGINE.heapTop));
+show("code5", src(ENGINE.slideUp));
+show("code6",
+  "// Rank passages with a chat model: sort to a shortlist, then settle it with all pairs.\n" +
+  "//\n" +
+  "//   const ask = async (prompt) => { ... };   // yours: send one prompt, return the reply as text\n" +
+  "//   const out = await rankPassages(ask, \"your query\", passages, { k: 10 });\n" +
+  "//   // { top, order, calls }   top and order hold positions in your passages array\n" +
+  "//\n" +
+  "// Hand the passages over in the order your search returned them.\n" +
+  "// Turn the model's randomness down (temperature 0) inside ask.\n" +
+  "// Put your own retries inside ask: one rejected prompt rejects the whole ranking.",
+  src(ENGINE.buildPrompt), src(ENGINE.readChoice), src(ENGINE.allPairs), src(ENGINE.heapTop), src(ENGINE.sortThenSettle), src(ENGINE.rankPassages));
+show("code7", src(ENGINE.askJudge));
+show("code8", src(ENGINE.makeDesk), src(ENGINE.ordersFor), src(ENGINE.rankOnce));
+
+const READS = [["Passage A", 1], ["passage b.", -1], ["**Passage B**", -1], ["A", 1], ["Passage A is more relevant to the query.", 1], ["Passage A or Passage B", 0], ["Neither of them.", 0]];
+table("tRead", ["the reply", "read as"], READS.map(([t]) => ({ cells: ["<code>" + t + "</code>", String(ENGINE.readChoice(t)).replace("-", "&minus;")] })));
+
+document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
+  const box = el(b.dataset.copy), old = b.dataset.name || (b.dataset.name = b.textContent);
+  try { await navigator.clipboard.writeText(box.textContent); b.textContent = "Copied"; } catch (e) {
+    getSelection().selectAllChildren(box); b.textContent = "Selected, now press copy";
+  }
+  setTimeout(() => { b.textContent = old; }, 1600);
+}));
+
+// ======================================================== SELF-CHECK
+function shuffled(n, rand) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function* everyOrder(items) {
+  if (items.length < 2) yield items;
+  else for (let i = 0; i < items.length; i++) for (const rest of everyOrder(items.filter((_, j) => j !== i))) yield [items[i], ...rest];
+}
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const close = (a, b, eps) => Math.abs(a - b) <= eps;
+
+async function selfCheck() {
+  const out = [], E = ENGINE, J = E.JUDGE, PERFECT = { ...J, lean: 0, taste: 0, firm: 0, order: 0 }; let n = 0, bad = 0;
+  let since = performance.now();                  // hands the page back every few milliseconds
+  const pause = async () => { if (performance.now() - since > 14) { await new Promise((r) => setTimeout(r, 0)); since = performance.now(); } };
+  const t = (label, cond, detail = "") => {
+    n += 1;
+    if (!cond) { bad += 1; console.error("ASSERT FAIL: " + label); }
+    out.push('<div><span class="' + (cond ? "ok" : "warn") + '">' + (cond ? "PASS" : "FAIL") +
+      '</span><span>' + label + '</span><span class="m">' + detail + "</span></div>");
+  };
+  const FOUR = ["slide", "heap", "settle", "pairs"];
+
+  // --- the judge
+  {
+    const lists = 400, m = 20; let worst = 0;
+    for (const g of [0, 0.5, 1.5]) for (const betterFirst of [true, false]) {
+      const x = Array.from({ length: m }, (_, i) => (i % 2 ? 0 : g)); let hit = 0;            // ten pairs of passages, g apart
+      for (let s = 1; s <= lists; s++) {
+        const l = E.makeList(m, s, x);
+        for (let i = 0; i < m; i += 2) hit += (betterFirst ? E.askJudge(l, J, i, i + 1) : -E.askJudge(l, J, i + 1, i)) > 0 ? 1 : 0;
+        await pause();
+      }
+      const p = E.chanceRight(g, J, betterFirst), all = lists * m / 2;
+      worst = Math.max(worst, Math.abs(hit / all - p) / Math.sqrt(p * (1 - p) / all));
+    }
+    t("the judge answers as often as the formula says, for three gaps and both ways round", worst < 5, "4,000 answers each, largest distance " + num(worst) + " standard errors, limit 5");
+    const l = E.makeList(40, 5), steady = { ...J, lean: 0, order: 0 }; let flips = 0, tried = 0;
+    for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) if (i !== j) { tried += 1; if (E.askJudge(l, steady, i, j) !== -E.askJudge(l, steady, j, i)) flips += 1; }
+    t("without a lean and without one-prompt mistakes, swapping A and B never changes the choice", flips === 0, commas(tried) + " ordered pairs");
+    const rows = R.orders[0].rows; let far = 0;
+    for (const at of [0, 4, 8]) for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) far = Math.max(far, Math.abs(rows[at + a].ndcg - rows[at + b].ndcg) / Math.hypot(rows[at + a].margin, rows[at + b].margin));
+    t("with no lean it does not matter who is shown first: the three one-prompt rules score alike", far < 2, "a coin that peeked at the answers would show up here");
+  }
+
+  // --- the methods
+  {
+    let ok = 0, all = 0;
+    for (let m = 1; m <= 40; m++) {
+      const l = E.makeList(m, m), truth = l.x.map((_, i) => i);
+      for (const how of FOUR) { all += 1; if (same(E.rankOnce(l, PERFECT, { how, size: m }, m).order, truth)) ok += 1; await pause(); }
+    }
+    t("a judge without mistakes: every method returns the true order, lists of 1 to 40", ok === all, all + " rankings");
+  }
+  {
+    let ok = 0; const lists = 200;
+    for (let s = 1; s <= lists; s++) {
+      const l = E.makeList(30, s), a = E.rankOnce(l, J, { how: "heap" }, 10), b = E.rankOnce(l, J, { how: "heap", size: 30 }, 10);
+      if (same(a.order.slice(0, 10), b.order.slice(0, 10)) && a.calls < b.calls) ok += 1;
+      await pause();
+    }
+    t("heapsort stopped at ten returns the same ten as the full sort, with fewer prompts", ok === lists, lists + " lists of 30");
+  }
+  {
+    let ok = true, p = true;
+    for (let m = 2; m <= 30; m++) {
+      const l = E.makeList(m, 1), r = E.rankOnce(l, J, { how: "pairs" }, 5);
+      for (let k = 1; k < m; k++) { if (E.rankOnce(l, J, { how: "slide", size: k }, k).asked !== 2 * (k * m - k * (k + 1) / 2)) ok = false; await pause(); }
+      if (r.calls !== m * (m - 1) || r.asked !== r.calls || r.waits !== 1) p = false;
+    }
+    t("the sliding window asks (m &minus; 1) + (m &minus; 2) + &hellip; questions, one term per pass, both ways", ok, "lists of 2 to 30, every number of passes");
+    t("all pairs sends m &times; (m &minus; 1) prompts, none twice, and waits once", p, "lists of 2 to 30");
+  }
+  {
+    let first = 0, top = 0; const lists = 300;
+    for (let s = 1; s <= lists; s++) {
+      const l = E.makeList(40, s), [a, b, c] = [1, 5, 12].map((size) => E.rankOnce(l, J, { how: "slide", size }, 5).order);
+      if (a[0] === b[0]) first += 1;
+      if (same(b.slice(0, 5), c.slice(0, 5))) top += 1;
+      await pause();
+    }
+    t("later passes never change first place, and passes after the fifth never change the first five", first === lists && top === lists, lists + " lists of 40");
+  }
+  {
+    let ok = 0; const lists = 150, judge = { ...J, lean: 0, taste: 0.5, firm: 0, order: 0 };
+    for (let s = 1; s <= lists; s++) {
+      const l = E.makeList(40, s), liked = l.x.map((x, i) => x + 0.5 * l.taste[i]), truth = l.x.map((_, i) => i).sort((p, q) => liked[q] - liked[p]).slice(0, 5);
+      if (FOUR.every((how) => same(E.rankOnce(l, judge, { how }, 5).order.slice(0, 5), truth))) ok += 1;
+      await pause();
+    }
+    t("mistakes about passages only: all four methods return the same five, the judge&rsquo;s own favourites", ok === lists, lists + " lists of 40");
+  }
+  {
+    let ok = 0, all = 0;
+    for (let s = 1; s <= 150; s++) for (const how of ["heap", "slide"]) for (const lean of [0, 0.3, 1]) {
+      const l = E.makeList(40, s), judge = { ...J, lean, order: 0 }, [a, b] = ["both", "higher"].map((orders) => E.rankOnce(l, judge, { how, orders }, 5).order);
+      all += 1; if (same(a, b)) ok += 1;
+      await pause();
+    }
+    t("without one-prompt mistakes, asking both ways never changes what heapsort or the sliding window returns", ok === all, commas(all) + " rankings, compared with asking once, higher first");
+  }
+  {
+    let ok = 0, all = 0; const rand = E.randomFrom(7, 7);
+    for (let s = 1; s <= 60; s++) {
+      const l = E.makeList(20, s), name = shuffled(20, rand), old = []; name.forEach((v, i) => { old[v] = i; });
+      const better = (p, q) => { const a = E.askJudge(l, J, p, q), b = -E.askJudge(l, J, q, p); return a === b ? a : 0; };
+      for (const how of FOUR) {
+        const a = answerWith(E.stepsFor(how, l.start, 5), better), b = answerWith(E.stepsFor(how, l.start.map((p) => name[p]), 5), (p, q) => better(old[p], old[q]));
+        all += 1; if (same(a.map((p) => name[p]), b)) ok += 1;
+      }
+      await pause();
+    }
+    t("no method peeks: renaming the passages only renames the result", ok === all, all + " rankings with shuffled names");
+  }
+
+  // --- circles
+  t("in a circle of three, each passage comes first from some starting order", [E.slideUp, E.allPairs].every((f) => new Set(SIX.map((s) => answerWith(f(s, 1), beatsInCircle)[0])).size === 3));
+  {
+    const ids = [0, 1, 2, 3, 4], starts = [...everyOrder(ids)], P = []; let ok = 0;
+    for (const a of ids) for (const b of ids) if (a < b) P.push([a, b]);
+    for (let code = 0; code < 1024; code++) {
+      const w = ids.map(() => [0, 0, 0, 0, 0]);
+      P.forEach(([a, b], i) => { const r = code >> i & 1 ? 1 : -1; w[a][b] = r; w[b][a] = -r; });
+      let group = null;                                       // the smallest set that beats everyone outside it
+      for (let set = 1; set < 32; set++) {
+        const inside = ids.filter((i) => set >> i & 1);
+        if (ids.every((o) => inside.includes(o) || inside.every((i) => w[i][o] === 1)) && (!group || inside.length < group.length)) group = inside;
+      }
+      const winners = new Set(starts.map((s) => answerWith(E.slideUp(s, 1), (p, q) => w[p][q])[0]));
+      if (winners.size === group.length && group.every((g) => winners.has(g))) ok += 1;
+      await pause();
+    }
+    t("over all starting orders, one sliding pass returns every member of the top group and nobody else", ok === 1024, "all 1,024 results for five passages, 120 starting orders each");
+  }
+
+  // --- the score
+  {
+    const g = Array.from({ length: 100 }, (_, i) => E.gradeOf(i, 100));
+    t("a list of 100 holds 5, 10, 15 and 70 passages of grades 3, 2, 1 and 0", same([3, 2, 1, 0].map((v) => g.filter((x) => x === v).length), [5, 10, 15, 70]));
+    let top = -1, low = 999, count = 0;
+    for (const o of everyOrder([0, 1, 2, 3, 4, 5, 6])) { const s = E.ndcg(o, 4); count += 1; top = Math.max(top, s); low = Math.min(low, s); if (count % 100 === 0) await pause(); }
+    t("no order of seven passages scores above the true order, which scores 100", close(top, 100, 1e-9) && close(E.ndcg([0, 1, 2, 3, 4, 5, 6], 4), 100, 1e-9) && low >= 0, commas(count) + " orders, lowest score " + num(low));
+  }
+
+  // --- the recording
+  const PLANS = [{ how: "start" }, { how: "list" }, { how: "slide", size: 1 }, { how: "slide" }, { how: "heap" }, { how: "settle", orders: "mixed" }, { how: "first" },
+    { how: "pairs", orders: "higher" }, { how: "pairs", orders: "coin" }, { how: "pairs" }];
+  const gapTo = (now, then) => Math.max(...now.flatMap((r, i) => Object.keys(then[i]).map((f) => Math.abs(r[f] - then[i][f]))));
+  {
+    const a = gapTo(await inSlices(E.study({ n: R.small.n, k: R.small.k, judge: J, plans: PLANS, lists: R.small.lists, restart: true })), R.small.rows);
+    t("all ten methods on " + R.small.lists + " lists of 20, recomputed, match the recording", a < 2e-6, "100 numbers, largest gap " + a.toExponential(1));
+    const b = gapTo(await inSlices(E.study({ n: N, k: K, judge: J, plans: PLANS, lists: R.head.lists, restart: true })), R.head.rows);
+    t("the first " + R.head.lists + " of the lists behind the step 8 table, recomputed, match the recording", b < 2e-6, "100 numbers, largest gap " + b.toExponential(1));
+  }
+  t("the step 8 ranking holds in the recording by more than its margins", SETTLE.behind > SETTLE.behindMargin && SETTLE.ndcg - SETTLE.margin > HEAP.ndcg + HEAP.margin && HEAP.ndcg - HEAP.margin > SLIDE.ndcg + SLIDE.margin,
+    "all pairs, then sort-then-settle, then heapsort, then the sliding window");
+
+  // --- the demo and the code you can copy
+  {
+    let ok = 0, all = 0;
+    for (let s = 1; s <= 40; s++) for (const how of FOUR) for (const orders of ["both", "mixed"]) {
+      const l = E.makeList(M, s, USEFUL), a = replay(l, { plan: { how, orders }, k: 3, judge: J }), b = E.rankOnce(l, J, { how, orders }, 3);
+      all += 1; if (same(a.order, b.order) && a.calls === b.calls && a.asked === b.asked) ok += 1;
+      await pause();
+    }
+    t("the step-by-step demo and the engine agree on order and prompts", ok === all, all + " runs");
+  }
+  t("replies are read as the table in Build says", READS.every(([a, b]) => E.readChoice(a) === b), READS.length + " cases");
+  {
+    let ok = 0, twice = 0, most = 0; const cases = 40, copied = new Function(el("code6").textContent + "\nreturn rankPassages;")();
+    for (let s = 1; s <= cases; s++) {
+      const m = 8 + s % 18, l = E.makeList(m, s), seen = new Set(), names = l.start.map((p) => "passage number " + p); let busy = 0;
+      const ask = async (prompt) => {
+        if (seen.has(prompt)) twice += 1;
+        seen.add(prompt); busy += 1; most = Math.max(most, busy); await null; busy -= 1;
+        const [a, b] = [...prompt.matchAll(/passage number (\d+)/g)].map((q) => Number(q[1]));
+        return E.askJudge(l, J, a, b) > 0 ? "Passage A" : "Passage B";
+      };
+      const got = await copied(ask, "anything", names, { k: 4, pool: 8, atOnce: 6 }), want = E.rankOnce(l, J, { how: "settle", orders: "mixed", size: 8 }, 4);
+      if (same(got.order.map((i) => l.start[i]), want.order) && got.calls === want.calls && got.calls === seen.size && same(got.top, got.order.slice(0, 4))) ok += 1;
+      await pause();
+    }
+    t("the copyable code, run from its own text, agrees with the engine on order and prompts", ok === cases, cases + " lists of 8 to 25 passages");
+    t("it never sends a prompt twice, and never more than six at a time when told six", twice === 0 && most === 6, "most at once: " + most);
+  }
+  t("the headline matches the recording", el("h1a").textContent === commas(PAIRS.calls) && el("h1b").textContent === num(PAIRS.ndcg) && el("h1c").textContent === commas(SETTLE.calls) && el("h1d").textContent === num(SETTLE.ndcg),
+    commas(PAIRS.calls) + " prompts for " + num(PAIRS.ndcg, 2) + ", " + num(SETTLE.calls) + " prompts for " + num(SETTLE.ndcg, 2));
+  el("selftest").innerHTML =
+    '<p class="note" style="margin:0 0 8px"><b class="' + (bad ? "warn" : "ok") + '">' +
+    (bad ? n + " checks, " + bad + " FAILED" : n + " checks, all passing") + "</b></p>\n" + out.join("\n");
+}
+
+drawLook();
+selfCheck();
+</script>
+</body>
+</html>

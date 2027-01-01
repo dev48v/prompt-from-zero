@@ -88,6 +88,7 @@ Every lesson is a single, self-contained HTML file with three tabs — 👁 **LO
 - [PromptFromZero · Day 83 — Prompt Ensembling](https://dev48.in/prompt/day83-prompt-ensembling.html) — `day83-prompt-ensembling.html`
 - [PromptFromZero · Day 84 — Active Prompting](https://dev48.in/prompt/day84-active-prompting.html) — `day84-active-prompting.html`
 - [PromptFromZero · Day 85 — Adaptive Consistency](https://dev48.in/prompt/day85-adaptive-consistency.html) — `day85-adaptive-consistency.html`
+- [PromptFromZero · Day 86 — Pairwise Ranking](https://dev48.in/prompt/day86-pairwise-ranking.html) — `day86-pairwise-ranking.html`
 
 ---
 Part of **Zero to Hero** — build something real from scratch, every day: https://dev48v.infy.uk
